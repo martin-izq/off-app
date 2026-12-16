@@ -68,6 +68,8 @@ internal fun Today(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
             ) { LineIcon(LineIcons.GEAR, Sand, t("Ajustes", "Settings")) }
         }
         Hero(s, open, onChanged)
+        if (s.goalAdjusted) Text(t("Ajustamos tu meta a ${d.goal} con tu primera semana.", "We set your goal to ${d.goal} based on your first week."),
+            color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 14.dp))
         Week(s) { open(Sheet.Streak) }
         Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(Line))
         FamilyRow(Accent, t("Celu bloqueado", "Phone locked"), when {

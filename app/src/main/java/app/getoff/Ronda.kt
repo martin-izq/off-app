@@ -131,6 +131,16 @@ private fun parse(s: String, version: (String) -> Boolean): Code? = runCatching 
     }
 }.getOrNull()
 
+/**
+ * Meta del grupo en una juntada: tiempo con todos los celus bloqueados. Es un logro para mostrar: no cambia los puntos,
+ * así que cada celu puede mostrarla sin ponerse de acuerdo con los demás.
+ */
+const val GROUP_GOAL_MS = 2 * 3_600_000L
+
+/** Cuánto estuvieron todos bloqueados a la vez. */
+fun togetherMs(f: Final): Long =
+    if (f.from == 0L) 0 else allLocked(f.members.sortedBy { it.id }.map { it.lockedForAll(f.from) }, f.from, f.to).sumOf { it.last - it.first }
+
 /** Lo que le toca a cada uno al saldar: bonus de juntada, multa y su parte del pozo. */
 data class Outcome(val id: String, val name: String, val bonus: Int, val fine: Int, val share: Int) {
     val delta get() = bonus - fine + share

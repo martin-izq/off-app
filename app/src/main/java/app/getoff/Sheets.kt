@@ -346,7 +346,7 @@ private fun GoalSheet(s: Snapshot, onSaved: () -> Unit) {
         RoundButton("−", t("Menos tiempo", "Less time")) { goal = (goal - 1).coerceIn(GOAL_MIN, GOAL_MAX) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(hours(goal), color = Sand, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp, maxLines = 1)
-            Text("bloqueado · $goal puntos por día", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(t("bloqueado · $goal puntos por día", "locked · $goal points a day"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
         RoundButton("+", t("Más tiempo", "More time")) { goal = (goal + 1).coerceIn(GOAL_MIN, GOAL_MAX) }
     }

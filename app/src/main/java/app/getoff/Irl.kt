@@ -619,7 +619,7 @@ private fun RondaHome(
     notice?.let { Notice(it) }
     Text(t("Desde la última juntada", "Since the last hangout"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 20.dp))
     BigNumber("$earned", t("ganados", "earned"))
-    Text(if (debt > 0) t("debés $debt al pozo", "you owe $debt to the pot") else t("no debés nada", "you owe nothing"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+    Text(if (debt > 0) t("Ponés $debt en el pozo", "You put $debt into the pot") else t("No ponés nada en el pozo", "You put nothing into the pot"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     // La última juntada: lo único del grupo que este celu sabe de los demás.
     g.meetings.firstOrNull()?.let { last ->
         Spacer(Modifier.height(24.dp))
@@ -777,6 +777,7 @@ private fun RondaDone(st: Step.Done, me: String, groupName: String, onOk: () -> 
         "Finish the hangout again and you'll get the same split."))
     else if (pot == 0) Text(t("Nadie se pasó de redes desde la última vez: no había pozo para repartir.", "Nobody went over on social media since last time: there was no pot to split."), color = Body, fontSize = 14.sp,
         lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
+    if (f != null && f.from > 0) GroupGoal(togetherMs(f))
     if (mine != null) {
         Spacer(Modifier.height(20.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
@@ -791,6 +792,20 @@ private fun RondaDone(st: Step.Done, me: String, groupName: String, onOk: () -> 
         TextAction(t("Compartir la juntada", "Share the hangout")) { shareCard(ctx, potCard(f, groupName, me)) }
     }
     Spacer(Modifier.height(12.dp))
+}
+
+/** La meta del grupo: si llegaron, cuánto estuvieron; si no, cuánto faltó. */
+@Composable
+private fun GroupGoal(together: Long) = Column(Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
+    val min = (together / 60_000).toInt()
+    val goal = (GROUP_GOAL_MS / 60_000).toInt()
+    Text(if (min >= goal) t("Lo lograron.", "You made it.") else t("Casi. Faltaron ${duration(goal - min)}.", "So close. ${duration(goal - min)} short."),
+        color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Track)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth((min.toFloat() / goal).coerceIn(0f, 1f)).clip(CircleShape).background(Accent))
+    }
+    Text(t("${duration(min)} con todos los celus bloqueados · meta del grupo: 2 h", "${duration(min)} with every phone locked · group goal: 2 h"), color = Muted, fontSize = 14.sp,
+        lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
 }
 
 internal fun why(o: Outcome) = buildList {

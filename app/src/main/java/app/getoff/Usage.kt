@@ -117,9 +117,12 @@ suspend fun sync(ctx: Context, now: Long = System.currentTimeMillis()): Day = da
     }
     // Comodín semanal: antes de calcular hoy, que hereda la racha.
     store.frozen = autoFreeze(store.scoredDays(), store.frozen, today.minusDays(HISTORY_DAYS.toLong()))
+    // Antes de calcular hoy, que se mide contra la meta nueva.
+    if (store.autoGoal) firstWeekGoal(store.scoredDays())?.let { store.applyAutoGoal(it, today) }
     val day = computeDay(ctx, store, today, now)
         ?: Day(today, 0, 0, 0, store.goalFor(today), 0, 0, false)
     store.save(day)
+    store.raiseLevel(level(store.totalPoints()))
     // ponytail: la sección Puntos se sacó (2026-10-14). Esto solo cierra una apuesta que haya quedado abierta;
     // borrar junto con ledger/bet de Store cuando se decida qué hacer con los puntos.
     // La apuesta se cobra cuando cierra el día apostado.
@@ -149,6 +152,8 @@ data class Snapshot(
     val nextGoal: Int,
     val frozen: Set<LocalDate>,
     val session: Pair<Long, Int>?, // sesión en curso: inicio y minutos
+    val topLevel: Int, // el más alto alcanzado
+    val goalAdjusted: Boolean, // la meta se ajustó sola hace poco: avisarlo
 ) {
     /** Comodín de esta semana sin usar. */
     val freezeLeft get() = frozen.none { weekOf(it) == weekOf(today.date) }
@@ -156,9 +161,10 @@ data class Snapshot(
     fun kept(d: Day) = d.met || d.date in frozen
     /** Lo ganado en días más lo de IRL: las dos cosas cuentan para el nivel. */
     val totalPoints get() = days.sumOf { it.total } + rondaLedger.sumOf { it.amount }
-    val level get() = level(totalPoints)
+    /** Nunca baja: si se perdieron puntos en IRL, queda el más alto alcanzado. */
+    val level get() = maxOf(level(totalPoints), topLevel)
     val toNextLevel get() = if (level == LEVEL_MAX) 0 else levelStart(level + 1) - totalPoints
-    val levelProgress get() = levelProgress(totalPoints)
+    val levelProgress get() = levelProgress(totalPoints, level)
     // Un día sin datos corta la racha, igual que en streakBefore (meta y widget).
     private val keptByDate get() = keptByDate(days, frozen, today.date)
     val streak get() = streak(keptByDate.reversed())
@@ -193,6 +199,8 @@ suspend fun snapshot(ctx: Context): Snapshot {
         nextGoal = store.nextGoal(today.date),
         frozen = store.frozen,
         session = store.session,
+        topLevel = store.topLevel,
+        goalAdjusted = store.autoGoalOn?.plusDays(3)?.isAfter(today.date) == true,
     )
 }
 

@@ -137,4 +137,12 @@ class RondaTest {
         assertEquals(emptyList<Float>(), lockSegments(emptyList()))
     }
 
+
+    @Test fun groupGoalAddsUpLooseStretches() {
+        fun f(vararg b: List<LongRange>) = Final("n", "r", t0, at(240), b.mapIndexed { i, l -> Member("$i", "$i", 0, 0, l) })
+        val whole = listOf(at(0)..at(240))
+        assertEquals(GROUP_GOAL_MS, togetherMs(f(whole, listOf(at(10)..at(130)))))
+        assertEquals(119 * min, togetherMs(f(whole, listOf(at(10)..at(129)))))
+        assertEquals(GROUP_GOAL_MS, togetherMs(f(whole, listOf(at(0)..at(45), at(60)..at(90), at(100)..at(145)))))
+    }
 }

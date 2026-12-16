@@ -181,6 +181,7 @@ internal fun App(resumes: Int, startTab: Int = 0) {
             when (s) {
                 0 -> Onboarding(access) {
                     tab = it
+                    store.autoGoal = true
                     store.onboarded = true
                     onboarded = true
                 }

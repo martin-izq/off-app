@@ -39,13 +39,32 @@ class Store(ctx: Context) {
         .putInt("goal_prev", goalFor(today))
         .putInt("goal", goal.coerceIn(GOAL_MIN, GOAL_MAX))
         .putString("goal_from", today.plusDays(1).toString())
+        .remove("goal_auto").remove("goal_auto_on")
         .apply()
 
-    /** Meta del onboarding: rige desde hoy. */
-    fun setInitialGoal(goal: Int) = p.edit()
-        .putInt("goal", goal.coerceIn(GOAL_MIN, GOAL_MAX))
-        .remove("goal_from")
+    /** La meta se ajusta sola con la primera semana. Solo en instalaciones nuevas, hasta que se ajusta o se cambia a mano. */
+    var autoGoal: Boolean
+        get() = p.getBoolean("goal_auto", false)
+        set(v) = p.edit().putBoolean("goal_auto", v).apply()
+
+    /** Cuándo se ajustó sola, para avisarlo en Hoy. Null: nunca, o ya se cambió a mano. */
+    val autoGoalOn: LocalDate? get() = p.getString("goal_auto_on", null)?.let(LocalDate::parse)
+
+    /** Pone la meta de la primera semana. Rige desde hoy: nadie la eligió para cumplirla más fácil. */
+    fun applyAutoGoal(goal: Int, today: LocalDate) = p.edit()
+        .putInt("goal_prev", goalFor(today.minusDays(1)))
+        .putInt("goal", goal)
+        .putString("goal_from", today.toString())
+        .putString("goal_auto_on", today.toString())
+        .remove("goal_auto")
         .apply()
+
+    /** El nivel más alto alcanzado: perder puntos en IRL no lo baja. */
+    val topLevel: Int get() = p.getInt("level_top", 1)
+    fun raiseLevel(n: Int) { if (n > topLevel) p.edit().putInt("level_top", n).apply() }
+
+    /** Lo ganado en días más lo de IRL: las dos cosas cuentan para el nivel. */
+    fun totalPoints() = scoredDays().sumOf { it.total } + rondaLedger().sumOf { it.amount }
 
     // Saldo (sección Puntos, sacada): movimientos y apuesta. Texto plano, un registro por línea.
 

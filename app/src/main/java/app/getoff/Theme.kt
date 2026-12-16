@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -84,7 +85,7 @@ internal val LocalToggleDark = compositionLocalOf<((Offset) -> Unit)?> { null }
 // Los nombres de siempre, leídos de la paleta: solo dentro de la composición (en un Canvas, capturarlos antes).
 internal val Bg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.bg
 internal val Card: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.card
-internal val SheetBg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.card
+internal val SheetBg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.bg // las tarjetas van encima, en Card
 internal val Track: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.track
 internal val Track2: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.track
 internal val Dim: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.dim
@@ -189,14 +190,36 @@ internal fun Wordmark(modifier: Modifier = Modifier) {
     }
 }
 
-enum class LineIcons { GEAR, TODAY, RONDA, HISTORY }
+private fun ring(x: Double, y: Double, r: Double) = "M${x - r} ${y}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+
+/** `path`: el dibujo en una grilla de 24, como en el diseño. Sin él, se dibuja en [LineIcon]. */
+enum class LineIcons(val path: String? = null) {
+    GEAR, TODAY, RONDA, HISTORY,
+    LOCK("M7.5 10.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1 -2.5 2.5h-9a2.5 2.5 0 0 1 -2.5 -2.5v-5a2.5 2.5 0 0 1 2.5 -2.5zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"),
+    PEOPLE(ring(9.0, 8.0, 3.5) + "M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" + ring(17.0, 9.0, 2.8) + "M17.5 14.6c2.2.4 3.6 2.1 4 5.4"),
+    EYE("M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" + ring(12.0, 12.0, 2.8)),
+    EYE_OFF("M3 3l18 18M10.6 5.6A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.2 6.9C3.8 8.6 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3-.4 4.2-1"),
+    PERSON(ring(12.0, 8.0, 4.0) + "M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"),
+    TARGET(ring(12.0, 12.0, 9.0) + ring(12.0, 12.0, 5.0) + ring(12.0, 12.0, 1.0)),
+    BELL("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"),
+    SHIELD("M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"),
+    HELP(ring(12.0, 12.0, 9.0) + "M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17v.2"),
+    BACK("M15 6l-6 6 6 6"), NEXT("M9 6l6 6-6 6"), CHECK("M5 12.5l4.5 4.5L19 7.5"),
+    SHARE("M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5"),
+}
 
 /** Íconos de línea propios, del mismo trazo que la tipografía: dos rayas, un círculo, dos círculos, barras. */
 @Composable
-internal fun LineIcon(icon: LineIcons, color: Color, label: String) =
-    Canvas(Modifier.size(24.dp).semantics { contentDescription = label }) {
+internal fun LineIcon(icon: LineIcons, color: Color, label: String, size: androidx.compose.ui.unit.Dp = 24.dp) {
+    val path = remember(icon) { icon.path?.let { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath() } }
+    // Sin nombre es adorno: el lector de pantalla lo saltea.
+    Canvas(Modifier.size(size).then(if (label.isEmpty()) Modifier else Modifier.semantics { contentDescription = label })) {
         val w = 1.8.dp.toPx()
-        val u = size.width / 24
+        val u = this.size.width / 24
+        if (path != null) {
+            scale(u, Offset.Zero) { drawPath(path, color, style = Stroke(w / u, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
+            return@Canvas
+        }
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
             drawLine(color, androidx.compose.ui.geometry.Offset(x1 * u, y1 * u), androidx.compose.ui.geometry.Offset(x2 * u, y2 * u), w, StrokeCap.Round)
         fun ring(x: Float, y: Float, r: Float) =
@@ -219,8 +242,10 @@ internal fun LineIcon(icon: LineIcons, color: Color, label: String) =
             LineIcons.TODAY -> { ring(12f, 12f, 8f); drawCircle(color, 2.2f * u, center) }
             LineIcons.RONDA -> { ring(9f, 12f, 5.5f); ring(15f, 12f, 5.5f) }
             LineIcons.HISTORY -> { line(6f, 19f, 6f, 13f); line(12f, 19f, 12f, 6f); line(18f, 19f, 18f, 10f) }
+            else -> {}
         }
     }
+}
 
 @Composable
 internal fun TextLink(text: String, onClick: () -> Unit) = Text(

@@ -160,8 +160,8 @@ private class WidgetState(
             val today = LocalDate.now()
             val d = store.load(today)
             val goal = d?.goal ?: store.goalFor(today)
-            // Mismo total que Snapshot.totalPoints: días más IRL.
-            val total = store.scoredDays().sumOf { it.total } + store.rondaLedger().sumOf { it.amount }
+            val total = store.totalPoints()
+            val level = maxOf(level(total), store.topLevel)
             val frozen = store.frozen
             val monday = today.with(DayOfWeek.MONDAY)
             val week = (0..6).map { monday.plusDays(it.toLong()) }.map { date ->
@@ -177,7 +177,7 @@ private class WidgetState(
             val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             return WidgetState(
                 dark = store.darkMode ?: night,
-                total = total, level = level(total), levelProgress = levelProgress(total),
+                total = total, level = level, levelProgress = levelProgress(total, level),
                 today = d?.toGoal ?: 0, goal = goal, met = d?.met == true,
                 streak = streakBefore(store, today) + if (d?.met == true) 1 else 0,
                 week = week,

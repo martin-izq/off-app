@@ -195,6 +195,24 @@ class ScoreTest {
         assertEquals(120, sessionFor(20)) // ninguna alcanza
     }
 
+    @Test fun firstWeekSetsTheGoal() {
+        val d0 = java.time.LocalDate.parse("2026-12-01")
+        fun days(vararg blocks: Int) = blocks.mapIndexed { i, b -> Day(d0.plusDays(i.toLong()), b, 0, 0, 10, 0, 0, true) }
+        assertEquals(null, firstWeekGoal(days(1, 2, 3, 4, 5, 6)))
+        assertEquals(7, firstWeekGoal(days(20, 3, 7, 9, 5, 12, 6)))
+        assertEquals(7, firstWeekGoal(days(20, 3, 7, 9, 5, 12, 6, 30, 30))) // lo que viene después no cuenta
+        assertEquals(GOAL_MIN, firstWeekGoal(days(0, 0, 0, 0, 0, 0, 0)))
+        assertEquals(null, firstWeekGoal(days(1, 2, 3, 4, 5, 6) + days(9).map { it.copy(closed = false) }))
+    }
+
+    @Test fun shownLevelNeverDropsWithPoints() {
+        assertEquals(0f, levelProgress(140, 2)) // bajó de 150 pero sigue en el 2
+        assertEquals(0.5f, levelProgress(325))
+        assertEquals(2, weeksToLevel(125, 70))
+        assertEquals(null, weeksToLevel(125, 0))
+        assertEquals(null, weeksToLevel(2000, 1))
+    }
+
     @Test fun familiesAddUpToTheHero() {
         val d = Day(java.time.LocalDate.of(2026, 12, 16), blocks = 5, socialMin = 90, socialPenalty = 4, goal = 10, goalBonus = 0, unlocks = 9,
             closed = true, restBonus = 1, unlockBonus = 2, steps = 2640, exerciseMin = 20, sessionBonus = 2)

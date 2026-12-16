@@ -2,12 +2,12 @@ package app.getoff
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -35,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,9 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -63,30 +65,39 @@ import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 // ---------- Onboarding ----------
+
+private const val PERMISSION = 1
+private const val NAME = 2
+
+/** Pide permiso para avisar, la primera vez que hace falta: al empezar una sesión o una juntada. */
+@Composable
+internal fun askNotifications(): () -> Unit {
+    val ctx = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Onboarding(access: Boolean, onDone: (tab: Int) -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
-    // La última página, armar el grupo, aparece recién con el acceso al uso dado.
-    val hasAccess by rememberUpdatedState(access)
-    val pager = rememberPagerState { if (hasAccess) 4 else 3 }
-    val scope = rememberCoroutineScope()
-    var goal by remember { mutableIntStateOf(store.goalFor(LocalDate.now())) }
     var name by remember { mutableStateOf(store.nickname.orEmpty()) }
-    var groupName by remember { mutableStateOf("") }
-    var asked by remember { mutableStateOf(false) }
-    var denied by remember { mutableStateOf(false) }
-    // Si se instaló desde una invitación, la última página la muestra y al aceptar entra al grupo.
+    // Si se instaló desde una invitación, hay una última página que la muestra; al aceptar entra al grupo.
     var invited by remember { mutableStateOf(store.invite) }
     LaunchedEffect(Unit) { checkInvite(ctx) { invited = store.invite } }
-    val toGroup: () -> Unit = { scope.launch { pager.animateScrollToPage(3) } }
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { toGroup() }
-    val askNotifications = { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else toGroup() }
+    // Sin el acceso al uso no hay nada después: las páginas que siguen aparecen recién al darlo.
+    val pages by rememberUpdatedState(if (!access) NAME else if (invited == null) NAME + 1 else NAME + 2)
+    val pager = rememberPagerState { pages }
+    val scope = rememberCoroutineScope()
+    var asked by remember { mutableStateOf(false) }
+    var denied by remember { mutableStateOf(false) }
+    val to: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
 
     // Volvió de Ajustes sin dar el acceso: avisar.
     val owner = LocalLifecycleOwner.current
@@ -97,140 +108,132 @@ internal fun Onboarding(access: Boolean, onDone: (tab: Int) -> Unit) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    // Al volver de Ajustes con el acceso dado: pedir notificaciones (opcional) y pasar al grupo.
-    LaunchedEffect(access) {
-        if (!access || pager.currentPage != 2) return@LaunchedEffect
-        askNotifications()
-    }
+    // Al volver de Ajustes con el acceso dado, sigue sola.
+    LaunchedEffect(access) { if (access && pager.currentPage == PERMISSION) pager.animateScrollToPage(NAME) }
+    BackHandler(pager.currentPage > 0) { to(pager.currentPage - 1) }
+
+    val afterName: () -> Unit = { if (invited == null) onDone(0) else to(NAME + 1) }
     /** Entra al grupo con los puntos de hoy ya guardados: lo ganado antes de entrar no va al reparto. */
-    val enterGroup: (Group, invite: Boolean) -> Unit = { g, share ->
+    val enterGroup: (Group) -> Unit = { g ->
         scope.launch {
             withContext(Dispatchers.Default) { sync(ctx) }
             joinGroup(store, g)
             store.invite = null
-            if (share) shareInvite(ctx, Invite(g, store.nickname.orEmpty()))
             onDone(1)
         }
     }
-    val createGroup: () -> Unit = {
-        if (store.nickname == null) cleanName(name).takeIf { it.isNotEmpty() }?.let { store.nickname = it }
-        enterGroup(Group(newCode(), cleanName(groupName)), true)
-    }
     val next: () -> Unit = {
-        if (pager.currentPage == 1) cleanName(name).takeIf { it.isNotEmpty() }?.let { store.nickname = it }
-        when {
-            pager.currentPage < 2 -> scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-            pager.currentPage == 3 -> invited?.let { enterGroup(it.group, false) } ?: createGroup()
-            access -> askNotifications()
-            else -> {
+        when (pager.currentPage) {
+            0 -> to(PERMISSION)
+            PERMISSION -> if (access) to(NAME) else {
                 asked = true
                 openUsageSettings(ctx)
             }
+            NAME -> {
+                cleanName(name).takeIf { it.isNotEmpty() }?.let { store.nickname = it }
+                afterName()
+            }
+            else -> invited?.let { enterGroup(it.group) } ?: onDone(0)
         }
     }
-    val needsNick = store.nickname == null && cleanName(name).isEmpty()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.End) {
-            val skip: (() -> Unit)? = when (pager.currentPage) {
-                0 -> ({ scope.launch { pager.animateScrollToPage(1) } })
-                3 -> if (invited == null) ({ onDone(0) }) else null
-                else -> null
-            }
-            skip?.let {
-                Text(t("Saltar", "Skip"), color = Muted, fontSize = 15.sp, modifier = Modifier.clickable(onClick = it).padding(12.dp))
-            }
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (pager.currentPage > 0) Box(Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button) { to(pager.currentPage - 1) },
+                contentAlignment = Alignment.Center) { LineIcon(LineIcons.BACK, Sand, t("Volver", "Back")) }
+            Spacer(Modifier.weight(1f))
+            if (pager.currentPage == NAME) TextLink(t("Saltar", "Skip"), afterName)
         }
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.Bottom) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 when (page) {
                     0 -> {
                         Text(buildAnnotatedString {
                             append("off")
                             withStyle(SpanStyle(color = Accent)) { append(".") }
-                        }, color = Sand, fontSize = 176.sp, lineHeight = 150.sp, fontWeight = FontWeight.Bold, letterSpacing = (-11).sp,
-                            modifier = Modifier.padding(bottom = 44.dp).semantics { contentDescription = "off." })
-                        Text(buildAnnotatedString {
-                            append(t("La vida pasa off", "Life happens off"))
-                            withStyle(SpanStyle(color = Accent)) { append(".") }
-                        }, color = Sand, fontSize = 44.sp, lineHeight = 45.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp)
-                        Spacer(Modifier.height(16.dp))
-                        Para(t("Soltá el celu y sumá puntos. Con amigos es mejor.", "Put your phone down and earn points. Better with friends."))
-                    }
-                    1 -> {
-                        Headline(t("Hola. ¿Cómo te llamás?", "Hi. What's your name?"))
-                        Text(t("Tu nombre", "Your name"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 28.dp))
-                        UnderlinedField(name, t("Tu nombre", "Your name")) { name = it }
-                        Text(t("Meta diaria", "Daily goal"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 40.dp))
-                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            // Cada paso: 30 min bloqueado = 1 punto de meta.
-                            StepButton("−", t("Menos tiempo", "Less time")) { goal = (goal - 1).coerceIn(GOAL_MIN, GOAL_MAX); store.setInitialGoal(goal) }
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(hours(goal), color = Sand, fontSize = 40.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-1.5).sp, maxLines = 1)
-                                Text(t("bloqueado · $goal puntos por día", "locked · $goal points a day"), color = Muted, fontSize = 13.sp,
-                                    modifier = Modifier.padding(top = 6.dp))
-                            }
-                            StepButton("+", t("Más tiempo", "More time")) { goal = (goal + 1).coerceIn(GOAL_MIN, GOAL_MAX); store.setInitialGoal(goal) }
+                        }, color = Sand, fontSize = 128.sp, lineHeight = 128.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-7).sp,
+                            modifier = Modifier.padding(top = 24.dp).semantics { contentDescription = "off." })
+                        Text(t("La vida pasa off.", "Life happens off."), color = Sand, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1).sp, modifier = Modifier.padding(top = 20.dp, bottom = 28.dp))
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Card).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Idea(LineIcons.LOCK, t("Con el celu bloqueado, sumás puntos.", "With your phone locked, you earn points."))
+                            Idea(LineIcons.TODAY, t("Cada día tenés una meta. Cumplirla arma tu racha.", "Every day has a goal. Hit it to build your streak."))
+                            Idea(LineIcons.PEOPLE, t("Con amigos es mejor: se juntan, dejan el celu y gana el que aguanta.", "Better with friends: meet up, put your phones down, and whoever holds out wins."))
                         }
-                        Text(t("Cumplila y sumás bonus y racha.", "Hit it to earn a bonus and keep your streak."), color = Muted, fontSize = 14.sp,
-                            lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
                     }
-                    2 -> {
-                        Headline(t("Lo justo y necesario.", "Only what's needed."))
-                        Spacer(Modifier.height(16.dp))
-                        Para(t("Solo el acceso al uso es obligatorio.", "Only usage access is required."))
-                        if (denied && !access) Text(t("Todavía no está activado. Buscá «off.» en la lista de Android y prendé el permiso.",
-                            "It's not on yet. Find “off.” in Android's list and turn the permission on."),
-                            color = ErrFg, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 20.dp).fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp)).background(ErrBg).padding(horizontal = 14.dp, vertical = 12.dp))
-                        Spacer(Modifier.height(28.dp))
-                        PermissionRow(t("Acceso al uso", "Usage access"),
-                            if (denied && !access) t("sin activar", "not on") else t("necesario", "required"), filled = true)
-                        PermissionRow(t("Notificaciones", "Notifications"), t("opcional", "optional"))
-                        PermissionRow(t("Pasos y ejercicio", "Steps and exercise"), t("después", "later"), last = true)
+                    PERMISSION -> {
+                        Headline(t("Para contar, necesitamos ver cuánto usás el celu.", "To keep count, we need to see how much you use your phone."), 30)
+                        Column(Modifier.padding(top = 28.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Card).padding(20.dp)) {
+                            Sees(LineIcons.EYE, t("Lo que vemos", "What we see"), Sand, listOf(
+                                t("Cuánto tiempo está bloqueado", "How long it's locked"), t("Minutos en redes", "Minutes on social media"),
+                                t("Cuántas veces lo desbloqueás", "How many times you unlock it")))
+                            Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp).background(Line))
+                            Sees(LineIcons.EYE_OFF, t("Lo que nunca vemos", "What we never see"), Muted, listOf(
+                                t("Mensajes, fotos ni lo que hacés adentro de las apps", "Messages, photos or anything you do inside your apps")))
+                        }
+                        Text(t("Todo queda en tu celu. Sin cuenta y sin servidor.", "Everything stays on your phone. No account, no server."), color = Muted, fontSize = 15.sp,
+                            lineHeight = 21.sp, modifier = Modifier.padding(top = 16.dp))
+                        if (!access) Text(if (denied) t("Todavía no está activado. Buscá «off.» en la lista de Android y prendé el permiso.",
+                                "It's not on yet. Find “off.” in Android's list and turn the permission on.")
+                            else t("En la lista de Android, buscá «off.» y activalo.", "In Android's list, find “off.” and turn it on."),
+                            color = if (denied) ErrFg else Sand, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 20.dp).fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp)).background(if (denied) ErrBg else Track).padding(16.dp))
+                    }
+                    NAME -> {
+                        Headline(t("¿Cómo te llamamos?", "What should we call you?"))
+                        Text(t("Así te ven tus amigos cuando se juntan.", "That's how friends see you when you meet up."), color = Muted, fontSize = 16.sp,
+                            lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
+                        Text(t("Tu nombre", "Your name"), color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 32.dp))
+                        UnderlinedField(name, t("Tu nombre", "Your name")) { name = it }
+                        Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LineIcon(LineIcons.TODAY, Sand, "", 22.dp)
+                            Text(t("Tu meta diaria la armamos con tu primera semana de uso. Después la podés cambiar.",
+                                "We'll set your daily goal from your first week. You can change it later."), color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
+                        }
                     }
                     else -> invited?.let { inv ->
                         val g = inv.group.name
                         Headline(if (inv.host.isEmpty()) t("Te invitaron a «$g».", "You're invited to “$g”.")
                             else t("${inv.host} te invitó a «$g».", "${inv.host} invited you to “$g”."))
                         Spacer(Modifier.height(16.dp))
-                        Para(t("Entrás al grupo y, cuando se junten, escaneás su código y empiezan a sumar juntos.",
-                            "Join the group, and when you meet up, scan their code and start scoring together."))
-                    } ?: run {
-                        Headline(t("Armá tu grupo.", "Start your group."))
-                        Spacer(Modifier.height(16.dp))
-                        Para(t("Off se juega mejor con alguien. Si alguien se pasa de redes, esos puntos van al pozo, y el pozo se salda en persona.",
-                            "Off is better with someone. Go over on social media and those points go into the pot. The pot is settled in person."))
-                        Spacer(Modifier.height(20.dp))
-                        if (store.nickname == null) {
-                            Text(t("Tu nombre", "Your name"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                            UnderlinedField(name, t("Tu nombre", "Your name")) { name = it }
-                        }
-                        Text(t("Nombre del grupo", "Group name"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp))
-                        UnderlinedField(groupName, t("Nombre del grupo", "Group name")) { groupName = it }
-                        Text(t("Después elegís a quién mandarle la invitación: WhatsApp, lo que uses.",
-                            "Next you pick who gets the invite: WhatsApp, whatever you use."),
-                            color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
+                        Para(t("Entrás al grupo y, la primera vez que se junten, escaneás el código de quien arranque.",
+                            "Join the group. The first time you meet up, scan the code of whoever starts."))
                     }
                 }
             }
         }
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(pager.pageCount) { i ->
+            repeat(if (invited == null) NAME + 1 else NAME + 2) { i ->
                 val w by animateDpAsState(if (i == pager.currentPage) 24.dp else 6.dp, label = "dot")
                 Box(Modifier.size(w, 6.dp).clip(CircleShape).background(if (i == pager.currentPage) Sand else Dim))
             }
         }
-        PrimaryButton(when {
-            pager.currentPage == 0 -> t("Empezar", "Start")
-            pager.currentPage == 1 -> t("Siguiente", "Next")
-            pager.currentPage == 3 && invited != null -> t("Entrar", "Let's go")
-            pager.currentPage == 3 -> t("Crear e invitar", "Create and invite")
-            denied && !access -> t("Abrir Ajustes de nuevo", "Open Settings again")
-            else -> t("Dar acceso", "Grant access")
-        }, enabled = pager.currentPage != 3 || invited != null || (cleanName(groupName).isNotEmpty() && !needsNick), onClick = next)
+        PrimaryButton(when (pager.currentPage) {
+            0 -> t("Empezar", "Start")
+            PERMISSION -> if (access) t("Siguiente", "Next") else if (denied) t("Abrir Ajustes de nuevo", "Open Settings again") else t("Dar acceso", "Grant access")
+            NAME -> t("Listo", "Done")
+            else -> t("Entrar", "Let's go")
+        }, onClick = next)
     }
+}
+
+/** Una idea en una línea, con su ícono. */
+@Composable
+private fun Idea(icon: LineIcons, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    LineIcon(icon, Sand, "", 22.dp)
+    Text(text, color = Sand, fontSize = 16.sp, lineHeight = 22.sp)
+}
+
+@Composable
+private fun Sees(icon: LineIcons, title: String, color: Color, items: List<String>) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LineIcon(icon, color, "", 18.dp)
+        Text(title, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+    items.forEach { Row(Modifier.padding(start = 26.dp)) {
+        Text("·", color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(12.dp))
+        Text(it, color = color, fontSize = 15.sp, lineHeight = 21.sp)
+    } }
 }
 
 @Composable
@@ -250,24 +253,6 @@ private fun UnderlinedField(value: String, label: String, onChange: (String) -> 
         cursorBrush = SolidColor(Accent),
         decorationBox = { inner -> Box(Modifier.heightIn(min = 56.dp), contentAlignment = Alignment.CenterStart) { inner() } },
     )
-}
-
-@Composable
-private fun StepButton(symbol: String, label: String, onClick: () -> Unit) = Box(
-    Modifier.size(52.dp).clip(CircleShape).background(Card).border(1.dp, Line, CircleShape)
-        .clickable(onClickLabel = label, onClick = onClick),
-    contentAlignment = Alignment.Center,
-) { Text(symbol, color = Sand, fontSize = 24.sp) }
-
-@Composable
-private fun PermissionRow(label: String, state: String, filled: Boolean = false, last: Boolean = false) = Column {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).then(if (filled) Modifier.background(Accent) else Modifier.border(1.5.dp, Faint, CircleShape)))
-        Text(label, color = Sand, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-        Text(state, color = Muted, fontSize = 13.sp)
-    }
-    if (last) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 }
 
 @Composable

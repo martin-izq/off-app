@@ -158,9 +158,20 @@ fun levelStart(n: Int): Int = LEVEL_STARTS[(n - 1).coerceIn(0, LEVEL_MAX - 1)]
 /** Con puntos negativos (IRL) se queda en el 1. */
 fun level(points: Int): Int = LEVEL_STARTS.count { it <= points }.coerceAtLeast(1)
 
-fun levelProgress(points: Int): Float = level(points).let { n ->
+/** `n`: el nivel que se muestra, que puede ser más alto que el de los puntos (nunca baja). */
+fun levelProgress(points: Int, n: Int = level(points)): Float =
     if (n == LEVEL_MAX) 1f else ((points - levelStart(n)).toFloat() / (levelStart(n + 1) - levelStart(n))).coerceIn(0f, 1f)
-}
+
+/** Semanas para juntar `missing` al ritmo de los últimos 7 días. Null si no hay ritmo o falta más de un año. */
+fun weeksToLevel(missing: Int, lastWeek: Int): Int? =
+    if (lastWeek <= 0) null else ((missing + lastWeek - 1) / lastWeek).takeIf { it in 1..52 }
+
+/**
+ * La meta que sale de la primera semana: la mediana de lo ganado en los primeros 7 días cerrados. Null si todavía
+ * no hay 7. `days`: del más viejo al más nuevo.
+ */
+fun firstWeekGoal(days: List<Day>): Int? = days.filter { it.closed }.take(HISTORY_DAYS).takeIf { it.size == HISTORY_DAYS }
+    ?.map { it.toGoal }?.sorted()?.get(HISTORY_DAYS / 2)?.coerceIn(GOAL_MIN, GOAL_MAX)
 
 /**
  * Cumplido o salvado con comodín, un valor por fecha desde el primer día hasta `until`, del más viejo al
