@@ -43,8 +43,8 @@ class RondaTest {
     }
 
     @Test fun codesFromAnotherVersionAreRecognized() {
-        assertNull(decode("D1|M|n1|a,Ana,3,1,"))
-        assertTrue(otherVersion("D1|M|n1|a,Ana,3,1,"))
+        assertNull(decode("D2|M|n1|a,Ana,3,1,"))
+        assertTrue(otherVersion("D2|M|n1|a,Ana,3,1,"))
         assertFalse(otherVersion(encode(Mine("n1", Member("a", "Ana", 3, 1)))))
         assertFalse(otherVersion("https://otra.cosa"))
     }
@@ -56,7 +56,7 @@ class RondaTest {
             Member("b", "Beto", 10, 20, emptyList()),
         ))
         assertEquals(f, decode(encode(f)))
-        val sala = Sala(true, "n1", "r1", 0, from, "Ana")
+        val sala = Sala("n1", "r1", from, "Ana", "Los del jueves")
         assertEquals(sala, decode(encode(sala)))
         assertEquals(Mine("n1", Member("a", "Ana Pérez", 3, 1)), decode(encode(Mine("n1", Member("a", "Ana|Pérez", 3, 1)))))
         assertNull(decode("https://otra.cosa"))
@@ -72,13 +72,6 @@ class RondaTest {
         assertEquals(10, o.getValue("b").fine)
         assertEquals(0, o.getValue("a").fine)
         assertEquals(10, o.values.sumOf { it.share }) // las multas se reparten entre todos, Beto incluido
-    }
-
-    @Test fun salaCarriesGroupNameAndReadsOldCodes() {
-        val sala = Sala(false, "n1", "g1", 0, 60_000, "Ana", "Los del jueves")
-        assertEquals(sala, decode(encode(sala)))
-        // Sin nombre de grupo (como los códigos de antes de los grupos).
-        assertEquals("", (decode("D2|S|S|n1|g1|0|60000|Ana") as Sala).group)
     }
 
     @Test fun hostMemberMatchesFinalAfterNormalizing() {

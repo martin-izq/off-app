@@ -187,7 +187,7 @@ suspend fun snapshot(ctx: Context): Snapshot {
         myId = store.myId,
         groups = store.groups.map { g ->
             val gs = store.group(g.id)
-            GroupView(g.id, g.name, sinceSettle(store, g.id, cumulative), gs.juntada?.first, gs.meetings().mapNotNull { decode(it) as? Final }.reversed(), gs.pending)
+            GroupView(g.id, g.name, sinceSettle(store, g.id, cumulative), gs.juntada, gs.meetings().mapNotNull { decode(it) as? Final }.reversed(), gs.pending)
         },
         historyCount = history.size,
         nextGoal = store.nextGoal(today.date),
@@ -201,7 +201,7 @@ data class GroupView(
     val id: String,
     val name: String,
     val sinceSettle: Pair<Int, Int>, // ganado y debido desde el último saldo en este grupo
-    val juntadaFrom: Long?,
+    val juntada: Juntada?,
     val meetings: List<Final>, // del más nuevo al más viejo
     val pending: Pending? = null, // encuentro al que me falta escanear el código final
 )

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «o.» del ícono de la app, recortado a 24 dp para la barra de notificaciones. Android lo pinta de un solo color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="-26.5" android:translateY="-28">
+        <path android:pathData="M48,40 a14,14 0 1 0 0.01,0z"
+            android:strokeColor="#FFFFFF" android:strokeWidth="8" android:fillColor="#00000000" />
+        <path android:pathData="M70,62 a5,5 0 1 0 0.01,0z" android:fillColor="#FFFFFF" />
+    </group>
+</vector>

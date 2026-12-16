@@ -89,7 +89,8 @@ internal fun notify(ctx: Context, id: Int, title: String, text: String, tab: Int
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val n = NotificationCompat.Builder(ctx, "meta")
-        .setSmallIcon(android.R.drawable.star_on)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(0xFFFF5A36.toInt())
         .setContentTitle(title)
         .setContentText(text)
         .setContentIntent(open)

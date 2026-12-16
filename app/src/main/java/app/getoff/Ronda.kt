@@ -53,22 +53,22 @@ fun unlockCounts(lockedByMember: Map<String, List<LongRange>>, from: Long, to: L
 }
 
 // ---------- Códigos QR ----------
-// Texto plano y corto para que el QR se lea fácil de pantalla a pantalla. Versión "D1".
+// Texto plano y corto para que el QR se lea fácil de pantalla a pantalla.
 //
-// Sala:  D1|S|<tipo>|<código>|<grupo>|<desde>|<hasta>|<anfitrión>|<nombre del grupo>   tipo I = empieza juntada, S = saldar (y cerrar juntada si hay)
-// Mío:   D1|M|<código>|<miembro>
-// Final: D1|F|<código>|<grupo>|<desde>|<hasta>|<miembro>~<miembro>…
+// Sala:  D3|S|<código>|<grupo>|<desde>|<anfitrión>|<nombre del grupo>   la muestra quien arranca la juntada
+// Mío:   D3|M|<código>|<miembro>                                        cada invitado al terminar
+// Final: D3|F|<código>|<grupo>|<desde>|<hasta>|<miembro>~<miembro>…      el anfitrión al terminar
 // Miembro: id,apodo,ganado,debe,bloqueos   bloqueos = "ini-fin;ini-fin" en minutos desde <desde> (vacío sin juntada)
 
 data class Member(val id: String, val name: String, val earned: Int, val debt: Int, val locked: List<LongRange> = emptyList())
 
 sealed interface Code
-/** `ronda`: id del grupo (el nombre del campo quedó de cuando había una sola ronda). */
-data class Sala(val start: Boolean, val nonce: String, val ronda: String, val from: Long, val to: Long, val host: String = "", val group: String = "") : Code
+/** Para sumarse a una juntada. `ronda`: id del grupo (el nombre del campo quedó de cuando había una sola ronda). */
+data class Sala(val nonce: String, val ronda: String, val from: Long, val host: String, val group: String) : Code
 data class Mine(val nonce: String, val member: Member) : Code
 data class Final(val nonce: String, val ronda: String, val from: Long, val to: Long, val members: List<Member>) : Code
 
-private const val V = "D2" // D2: paga cada desbloqueo (D1: solo el primero)
+private const val V = "D3" // D3: el código del anfitrión solo arranca la juntada (D2: también saldaba; D1: pagaba solo el primer desbloqueo)
 
 /** Un código de Off de otra versión: las reglas pueden ser otras, así que no se mezcla. */
 fun otherVersion(s: String) = s.substringBefore("|").let { it != V && it.matches(Regex("D\\d+")) }
@@ -91,7 +91,7 @@ private fun member(s: String, from: Long): Member {
 }
 
 fun encode(c: Code): String = when (c) {
-    is Sala -> listOf(V, "S", if (c.start) "I" else "S", c.nonce, c.ronda, c.from, c.to, cleanName(c.host), cleanName(c.group)).joinToString("|")
+    is Sala -> listOf(V, "S", c.nonce, c.ronda, c.from, cleanName(c.host), cleanName(c.group)).joinToString("|")
     is Mine -> listOf(V, "M", c.nonce, c.member.encode(0)).joinToString("|")
     is Final -> listOf(V, "F", c.nonce, c.ronda, c.from, c.to, c.members.joinToString("~") { it.encode(c.from) }).joinToString("|")
 }
@@ -101,7 +101,7 @@ fun decode(s: String): Code? = runCatching {
     val p = s.split("|")
     require(p[0] == V)
     when (p[1]) {
-        "S" -> Sala(p[2] == "I", p[3], p[4], p[5].toLong(), p[6].toLong(), p.getOrElse(7) { "" }, p.getOrElse(8) { "" })
+        "S" -> Sala(p[2], p[3], p[4].toLong(), p[5], p[6])
         "M" -> Mine(p[2], member(p[3], 0))
         "F" -> {
             val from = p[4].toLong()

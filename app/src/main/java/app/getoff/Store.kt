@@ -142,10 +142,10 @@ class Store(ctx: Context) {
             get() = p.getInt(k("debt"), 0)
             set(v) = p.edit().putInt(k("debt"), v).apply()
 
-        /** Juntada en curso: desde cuándo y con qué código. */
-        var juntada: Pair<Long, String>?
-            get() = p.getString(k("juntada"), null)?.split(";")?.let { it[0].toLong() to it[1] }
-            set(v) = p.edit().putString(k("juntada"), v?.let { "${it.first};${it.second}" }).apply()
+        /** Juntada en curso. */
+        var juntada: Juntada?
+            get() = p.getString(k("juntada"), null)?.split(";")?.let { Juntada(it[0].toLong(), it[1], it.getOrElse(2) { "" }, it.getOrNull(3) == "1") }
+            set(v) = p.edit().putString(k("juntada"), v?.let { "${it.from};${it.nonce};${cleanName(it.host)};${if (it.mine) 1 else 0}" }).apply()
 
         /** Último código final aplicado: para no cobrar dos veces el mismo encuentro. */
         var lastFinal: String?
@@ -223,6 +223,9 @@ class Store(ctx: Context) {
         return Day(date, v[0], v[1], v[2], v[3], v[4], v[5], v[6] == 1, at(7), at(8), at(9), at(10), byType, at(11))
     }
 }
+
+/** Juntada en curso: desde cuándo, su código, quién la arrancó y si fui yo. Quien la arranca es quien la termina. */
+data class Juntada(val from: Long, val nonce: String, val host: String, val mine: Boolean)
 
 /** Un grupo de IRL: su id viaja en los QR y el nombre lo pone quien lo crea. */
 data class Group(val id: String, val name: String)
