@@ -21,11 +21,6 @@ class Store(ctx: Context) {
         get() = if (p.contains("dark")) p.getBoolean("dark", false) else null
         set(v) = p.edit().apply { if (v == null) remove("dark") else putBoolean("dark", v) }.apply()
 
-    /** Total visto la última vez que se abrió la app, para mostrar lo ganado mientras tanto. -1 si nunca. */
-    var seenTotal: Int
-        get() = p.getInt("seen_total", -1)
-        set(v) = p.edit().putInt("seen_total", v).apply()
-
     var notifiedOn: LocalDate?
         get() = p.getString("notified", null)?.let(LocalDate::parse)
         set(v) = p.edit().putString("notified", v?.toString()).apply()

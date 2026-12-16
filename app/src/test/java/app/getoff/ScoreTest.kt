@@ -186,4 +186,18 @@ class ScoreTest {
         assertEquals(emptySet<java.time.LocalDate>(),
             autoFreeze(listOf(day("2026-01-05", true), day("2026-01-06", true)), setOf(d("2026-01-06")), from))
     }
+
+    @Test fun sessionOfferedCoversWhatIsMissing() {
+        assertEquals(30, sessionFor(1))
+        assertEquals(30, sessionFor(2))
+        assertEquals(60, sessionFor(3))
+        assertEquals(120, sessionFor(8))
+        assertEquals(120, sessionFor(20)) // ninguna alcanza
+    }
+
+    @Test fun familiesAddUpToTheHero() {
+        val d = Day(java.time.LocalDate.of(2026, 12, 16), blocks = 5, socialMin = 90, socialPenalty = 4, goal = 10, goalBonus = 0, unlocks = 9,
+            closed = true, restBonus = 1, unlockBonus = 2, steps = 2640, exerciseMin = 20, sessionBonus = 2)
+        assertEquals(d.toGoal, d.lockedPoints + d.movePoints + d.socialPoints)
+    }
 }

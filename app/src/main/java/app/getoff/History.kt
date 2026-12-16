@@ -100,15 +100,15 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
     // Lo que sumó cada fuente en esos 14 días.
     Spacer(Modifier.height(24.dp))
     val rows = buildList<Triple<Color, String, Pair<String, String>>> {
-        add(Triple(Moss, t("Bloqueado", "Locked"), duration(window.sumOf { it.blocks } * 30) to "+${window.sumOf { it.blocks }}"))
-        window.sumOf { it.restBonus }.takeIf { it > 0 }?.let { add(Triple(MossLight, t("Descanso largo", "Long rest"), t("$it ${if (it == 1) "vez" else "veces"}", "$it ${if (it == 1) "time" else "times"}") to "+$it")) }
-        window.sumOf { it.sessionBonus }.takeIf { it > 0 }?.let { add(Triple(Mint, t("Sesiones", "Sessions"), t("bloques ×2", "blocks ×2") to "+$it")) }
-        window.sumOf { it.stepBonus }.takeIf { it > 0 }?.let { add(Triple(Sky, t("Pasos", "Steps"), thousands(window.sumOf { d -> d.steps }) to "+$it")) }
-        window.sumOf { it.exerciseBonus }.takeIf { it > 0 }?.let { add(Triple(Lilac, t("Ejercicio", "Exercise"), duration(window.sumOf { d -> d.exerciseMin }) to "+$it")) }
-        window.sumOf { it.unlockBonus }.takeIf { it > 0 }?.let { add(Triple(Rose, t("Desbloqueos", "Unlocks"), t("menos que tu promedio", "fewer than your average") to "+$it")) }
+        add(Triple(Accent, t("Bloqueado", "Locked"), duration(window.sumOf { it.blocks } * 30) to "+${window.sumOf { it.blocks }}"))
+        window.sumOf { it.restBonus }.takeIf { it > 0 }?.let { add(Triple(Accent, t("Descanso largo", "Long rest"), t("$it ${if (it == 1) "vez" else "veces"}", "$it ${if (it == 1) "time" else "times"}") to "+$it")) }
+        window.sumOf { it.sessionBonus }.takeIf { it > 0 }?.let { add(Triple(Accent, t("Sesiones", "Sessions"), t("bloques ×2", "blocks ×2") to "+$it")) }
+        window.sumOf { it.stepBonus }.takeIf { it > 0 }?.let { add(Triple(Move, t("Pasos", "Steps"), thousands(window.sumOf { d -> d.steps }) to "+$it")) }
+        window.sumOf { it.exerciseBonus }.takeIf { it > 0 }?.let { add(Triple(Move, t("Ejercicio", "Exercise"), duration(window.sumOf { d -> d.exerciseMin }) to "+$it")) }
+        window.sumOf { it.unlockBonus }.takeIf { it > 0 }?.let { add(Triple(Social, t("Desbloqueos", "Unlocks"), t("menos que tu promedio", "fewer than your average") to "+$it")) }
         window.sumOf { it.goalBonus }.takeIf { it > 0 }?.let { add(Triple(Ember, t("Metas", "Goals"), "bonus" to "+$it")) }
         if (entries.isNotEmpty()) add(Triple(Irl, "IRL", t("${entries.size} ${if (entries.size == 1) "encuentro" else "encuentros"}", "${entries.size} ${if (entries.size == 1) "meetup" else "meetups"}") to signed(entries.sumOf { it.amount })))
-        window.sumOf { it.socialPenalty }.takeIf { it > 0 }?.let { add(Triple(Gold, t("Redes", "Social media"), t("${duration(it * SOCIAL_MIN_PER_POINT)} de más", "${duration(it * SOCIAL_MIN_PER_POINT)} over") to "−$it")) }
+        window.sumOf { it.socialPenalty }.takeIf { it > 0 }?.let { add(Triple(Social, t("Redes", "Social media"), t("${duration(it * SOCIAL_MIN_PER_POINT)} de más", "${duration(it * SOCIAL_MIN_PER_POINT)} over") to "−$it")) }
     }
     rows.forEachIndexed { i, (c, name, v) -> Source(c, name, v.first, v.second, last = i == rows.lastIndex) }
 

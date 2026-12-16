@@ -1,5 +1,10 @@
 package app.getoff
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -149,8 +154,6 @@ internal fun App(resumes: Int, startTab: Int = 0) {
     var access by remember { mutableStateOf(hasUsageAccess(ctx)) }
     var snap by remember { mutableStateOf<Snapshot?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    var since by remember { mutableStateOf<Int?>(null) }
-    var sinceFor by remember { mutableIntStateOf(-1) }
     // El onboarding puede terminar en IRL, con el grupo recién armado.
     var tab by remember { mutableIntStateOf(startTab) }
 
@@ -159,12 +162,6 @@ internal fun App(resumes: Int, startTab: Int = 0) {
         // Solo mientras la app está abierta: refresco cada minuto.
         while (access && onboarded) {
             val s = withContext(Dispatchers.Default) { snapshot(ctx) }
-            // Lo ganado desde la última visita se calcula una vez por apertura; después se sigue guardando.
-            if (sinceFor != resumes) {
-                since = store.seenTotal.takeIf { it >= 0 }?.let { s.totalPoints - it }
-                sinceFor = resumes
-            }
-            store.seenTotal = s.totalPoints
             snap = s
             delay(60_000)
         }
@@ -188,7 +185,7 @@ internal fun App(resumes: Int, startTab: Int = 0) {
                     onboarded = true
                 }
                 1 -> Revoked { openUsageSettings(ctx) }
-                else -> snap?.let { Home(it, since, tab) { reload++ } } ?: Box(Modifier.fillMaxSize())
+                else -> snap?.let { Home(it, tab) { reload++ } } ?: Box(Modifier.fillMaxSize())
             }
         }
     }
@@ -199,7 +196,7 @@ internal fun App(resumes: Int, startTab: Int = 0) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Home(s: Snapshot, since: Int?, startTab: Int, onChanged: () -> Unit) {
+internal fun Home(s: Snapshot, startTab: Int, onChanged: () -> Unit) {
     var tab by remember { mutableIntStateOf(startTab) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     val open: (Sheet?) -> Unit = { sheet = it }
@@ -207,18 +204,21 @@ internal fun Home(s: Snapshot, since: Int?, startTab: Int, onChanged: () -> Unit
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Crossfade(tab, Modifier.weight(1f), animationSpec = tween(200), label = "tab") { t ->
             when (t) {
-                0 -> Today(s, since, open, onChanged)
+                0 -> Today(s, open, onChanged)
                 1 -> Ronda(s, open, onChanged)
                 else -> History(s, open)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        Row(Modifier.fillMaxWidth().height(64.dp)) {
+        Row(Modifier.fillMaxWidth().height(68.dp)) {
             listOf(LineIcons.TODAY to t("Hoy", "Today"), LineIcons.RONDA to "IRL", LineIcons.HISTORY to t("Historial", "History")).forEachIndexed { i, (icon, label) ->
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { tab = i },
-                    contentAlignment = Alignment.Center,
-                ) { LineIcon(icon, if (tab == i) Sand else Faint, label) }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().selectable(selected = tab == i, role = Role.Tab) { tab = i },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    LineIcon(icon, if (tab == i) Sand else Muted, "")
+                    Text(label, color = if (tab == i) Sand else Muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Medium)
+                }
             }
         }
     }

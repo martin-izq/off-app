@@ -66,6 +66,10 @@ data class Day(
     val gross get() = earned + goalBonus
     val total get() = toGoal + goalBonus
     val met get() = goalBonus > 0
+    // Las tres familias de la pantalla Hoy: juntas dan [toGoal].
+    val lockedPoints get() = blocks + restBonus + sessionBonus
+    val movePoints get() = stepBonus + exerciseBonus
+    val socialPoints get() = unlockBonus - socialPenalty
 }
 
 /**
@@ -273,6 +277,12 @@ fun sessionPoints(locked: List<LongRange>, start: Long, minutes: Int): Int {
     val end = start + minutes * 60_000L
     return if (sessionKept(locked, start, end)) (minutes * 60_000L / BLOCK_MS).toInt() else 0
 }
+
+/** Lo que paga una sesión cumplida por sus bloques: valen doble. */
+fun sessionTotal(minutes: Int): Int = 2 * (minutes * 60_000L / BLOCK_MS).toInt()
+
+/** La sesión más corta que cubre lo que falta; si ninguna alcanza, la más larga. */
+fun sessionFor(missing: Int): Int = SESSION_OPTIONS.firstOrNull { sessionTotal(it) >= missing } ?: SESSION_OPTIONS.last()
 
 /** Un solo bloqueo que empezó dentro de la gracia y sigue hasta `until`. */
 fun sessionKept(locked: List<LongRange>, start: Long, until: Long) =

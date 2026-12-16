@@ -65,14 +65,14 @@ internal data class Palette(
 )
 
 internal val LightPalette = Palette(
-    bg = Color(0xFFF4F4F1), card = Color(0xFFFFFFFF), track = Color(0xFFE4E4DF), dim = Color(0xFFCFCFC8),
-    ink = Color(0xFF111111), muted = Color(0xFF6B6B66), body = Color(0xFF3A3A36), faint = Color(0xFF8A8A84), line = Color(0xFFE4E4DF),
+    bg = Color(0xFFF4F4F0), card = Color(0xFFFFFFFF), track = Color(0xFFE2E2DC), dim = Color(0xFFCFCFC8),
+    ink = Color(0xFF121212), muted = Color(0xFF6E6E68), body = Color(0xFF3A3A36), faint = Color(0xFF8A8A84), line = Color(0xFFE2E2DC),
     mossLight = Color(0xFFFFA690), shield = Color(0xFFFFC9BB), irl = Color(0xFFC2410C), errBg = Color(0xFFFFEDE6), errFg = Color(0xFFB23A12),
 )
 
 internal val DarkPalette = Palette(
-    bg = Color(0xFF0E0E0F), card = Color(0xFF1A1A1C), track = Color(0xFF2A2A2D), dim = Color(0xFF3A3A3D),
-    ink = Color(0xFFF2F2EF), muted = Color(0xFF9A9A96), body = Color(0xFFC9C9C4), faint = Color(0xFF74746F), line = Color(0xFF2A2A2D),
+    bg = Color(0xFF0E0E0E), card = Color(0xFF1A1A1A), track = Color(0xFF2A2A28), dim = Color(0xFF3A3A3D),
+    ink = Color(0xFFF2F2EE), muted = Color(0xFF9A9A94), body = Color(0xFFC9C9C4), faint = Color(0xFF74746F), line = Color(0xFF2A2A28),
     mossLight = Color(0xFFFF9C85), shield = Color(0xFF4A2219), irl = Color(0xFFFF8A5C), errBg = Color(0xFF2A1A16), errFg = Color(0xFFFF8A70),
 )
 
@@ -95,24 +95,20 @@ internal val Faint: Color @Composable @ReadOnlyComposable get() = LocalPalette.c
 internal val Line: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.line // separador entre filas
 internal val ErrBg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.errBg
 internal val ErrFg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.errFg
-// Un color por fuente de puntos: solo puntitos y gráficos. Las fijas son iguales en los dos modos.
-internal val Accent = Color(0xFFFF5A36)
-internal val Moss = Accent // bloques
-internal val MossLight: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.mossLight // descanso largo
-internal val Gold = Color(0xFFC08A1E) // redes
+// Un color por familia de puntos, igual en toda la app y en los dos modos.
+internal val Accent = Color(0xFFFF5A36) // celu bloqueado; también meta y racha
+internal val Move = Color(0xFF3F7FE0) // pasos y ejercicio
+internal val Social = Color(0xFFC28A1E) // redes y desbloqueos
 internal val Ember = Accent // meta y racha
-internal val Rose = Color(0xFFD9719A) // desbloqueos
-internal val Sky = Color(0xFF4F9AD6) // pasos
-internal val Lilac = Color(0xFF8E7BD6) // ejercicio
+internal val MossLight: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.mossLight // bloque a medias
 internal val Irl: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.irl // IRL
-internal val Mint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.irl // sesiones: mismo tono que IRL
 internal val Shield: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.shield // comodín
 
 /** Lo que suma, en el orden en que se apila. Cada fuente con su color en toda la app. */
 @Composable
 @ReadOnlyComposable
 internal fun Day.sources() = listOf(
-    blocks to Moss, restBonus to MossLight, sessionBonus to Mint, unlockBonus to Rose, stepBonus to Sky, exerciseBonus to Lilac,
+    blocks + restBonus + sessionBonus to Accent, stepBonus + exerciseBonus to Move, unlockBonus to Social,
 )
 
 /** Español si el sistema está en español; si no, inglés. Se lee cada vez: cambiar el idioma recrea la app. */
@@ -125,7 +121,7 @@ internal val loc: Locale get() = if (isEs) Locale.forLanguageTag("es-AR") else L
 /** Geist, variable: un archivo para todos los pesos. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 internal val Geist = androidx.compose.ui.text.font.FontFamily(
-    listOf(400, 500, 600, 700).map { w ->
+    listOf(400, 500, 600, 700, 800).map { w ->
         androidx.compose.ui.text.font.Font(
             R.font.geist, FontWeight(w),
             variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)),
@@ -187,13 +183,13 @@ internal fun Wordmark(modifier: Modifier = Modifier) {
         interactionSource = null, indication = null, role = Role.Button,
         onClickLabel = if (dark) t("Prender la luz", "Lights on") else t("Apagar la luz", "Lights off"),
     ) { toggle(dot) })) {
-        Text("off", color = Sand, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-        Text(".", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        Text("off", color = Sand, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+        Text(".", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.onGloballyPositioned { dot = it.boundsInRoot().center })
     }
 }
 
-enum class LineIcons { MENU, TODAY, RONDA, HISTORY }
+enum class LineIcons { GEAR, TODAY, RONDA, HISTORY }
 
 /** Íconos de línea propios, del mismo trazo que la tipografía: dos rayas, un círculo, dos círculos, barras. */
 @Composable
@@ -206,7 +202,20 @@ internal fun LineIcon(icon: LineIcons, color: Color, label: String) =
         fun ring(x: Float, y: Float, r: Float) =
             drawCircle(color, r * u, androidx.compose.ui.geometry.Offset(x * u, y * u), style = Stroke(w))
         when (icon) {
-            LineIcons.MENU -> { line(4f, 9f, 20f, 9f); line(4f, 15f, 14f, 15f) }
+            LineIcons.GEAR -> {
+                ring(12f, 12f, 3f)
+                // Ocho dientes: el contorno alterna entre dos radios.
+                val path = androidx.compose.ui.graphics.Path()
+                for (i in 0 until 32) {
+                    val r = (if (i % 4 < 2) 9.4f else 7.2f) * u
+                    val at = Math.toRadians((i - 0.5) * 360.0 / 32)
+                    val x = center.x + r * kotlin.math.cos(at).toFloat()
+                    val y = center.y + r * kotlin.math.sin(at).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(path, color, style = Stroke(w, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
             LineIcons.TODAY -> { ring(12f, 12f, 8f); drawCircle(color, 2.2f * u, center) }
             LineIcons.RONDA -> { ring(9f, 12f, 5.5f); ring(15f, 12f, 5.5f) }
             LineIcons.HISTORY -> { line(6f, 19f, 6f, 13f); line(12f, 19f, 12f, 6f); line(18f, 19f, 18f, 10f) }
@@ -221,6 +230,8 @@ internal fun TextLink(text: String, onClick: () -> Unit) = Text(
 )
 
 internal fun signed(n: Int) = if (n > 0) "+$n" else "$n"
+/** Como [signed], con el signo menos tipográfico. */
+internal fun points(n: Int) = if (n < 0) "−${-n}" else signed(n)
 
 internal fun ago(millis: Long): String {
     val days = java.time.temporal.ChronoUnit.DAYS.between(
@@ -333,13 +344,42 @@ internal fun RoundButton(symbol: String, label: String, onClick: () -> Unit) = B
 
 @Composable
 internal fun PrimaryButton(text: String, enabled: Boolean = true, color: Color = Sand, dot: Color? = null, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().height(60.dp).clip(CircleShape).background(if (enabled) color else Track2)
+    Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).background(if (enabled) color else Track2)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,
 ) {
     if (dot != null && enabled) Box(Modifier.padding(end = 10.dp).size(8.dp).clip(CircleShape).background(dot))
     Text(text, color = if (enabled) Bg else Muted, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+internal fun OutlineButton(text: String, onClick: () -> Unit) = Box(
+    Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).border(1.5.dp, Sand, CircleShape).clickable(role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Text(text, color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+
+/** Un segmento por punto de la meta; los ganados, en acento. */
+@Composable
+internal fun Segments(done: Int, total: Int) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (total > 16) 2.dp else 4.dp)) {
+    repeat(total) { i -> Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(if (i < done) Accent else Track)) }
+}
+
+/** Fila de familia: punto, título con su detalle abajo, puntos y chevron. Con `action`, todavía falta activarla. */
+@Composable
+internal fun FamilyRow(color: Color, title: String, sub: String, points: Int, action: String? = null, onClick: () -> Unit) = Column {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(if (action == null) color else color.copy(alpha = 0.35f)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = if (action == null) Sand else Muted, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = Muted, fontSize = 14.sp, lineHeight = 18.sp)
+        }
+        if (action == null) Text(points(points), color = Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        else Text(action, color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+        Text("›", color = Muted, fontSize = 18.sp)
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 }
 
 @Composable

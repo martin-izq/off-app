@@ -57,6 +57,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -67,27 +71,25 @@ import java.time.LocalDate
 
 /** Qué hoja está abierta sobre la pantalla. */
 sealed interface Sheet {
-    data class Source(val kind: Kind) : Sheet
+    data class Family(val kind: Kind) : Sheet
     data object Goal : Sheet
     data object Level : Sheet
     data object Streak : Sheet
     data object Settings : Sheet
     data object Rules : Sheet
-    data object Session : Sheet // la hoja de Bloqueado con la sesión abierta
     data object RondaRules : Sheet
     data class Meeting(val f: Final) : Sheet
     data class Day(val date: LocalDate) : Sheet
     data object ShareWeek : Sheet
 }
 
-enum class Kind { BLOCKS, REST, STEPS, EXERCISE, SOCIAL, UNLOCKS }
+enum class Kind { LOCKED, MOVE, SOCIAL }
 
 @Composable
 fun SheetContent(sheet: Sheet, s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> Unit) =
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
         when (sheet) {
-            is Sheet.Source -> SourceSheet(sheet.kind, s, false) { onChanged(); open(null) }
-            Sheet.Session -> SourceSheet(Kind.BLOCKS, s, true) { onChanged(); open(null) }
+            is Sheet.Family -> FamilySheet(sheet.kind, s) { onChanged(); open(null) }
             Sheet.Goal -> GoalSheet(s) { onChanged(); open(null) }
             Sheet.Level -> LevelSheet(s)
             Sheet.Streak -> StreakSheet(s)
@@ -169,12 +171,6 @@ private fun Item(label: String, value: String, color: Color = Muted, bold: Boole
 }
 
 @Composable
-private fun OutlineButton(text: String, onClick: () -> Unit) = Box(
-    Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).border(1.dp, Sand, CircleShape).clickable(role = Role.Button, onClick = onClick),
-    contentAlignment = Alignment.Center,
-) { Text(text, color = Sand, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-
-@Composable
 internal fun ThinBar(fraction: Float, color: Color, marker: Float? = null) =
     Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Track2)) {
@@ -184,7 +180,7 @@ internal fun ThinBar(fraction: Float, color: Color, marker: Float? = null) =
     }
 
 /** Conectar Health Connect: pedir permiso si está, o mandar a instalarlo. */
-private fun connectHealth(ctx: android.content.Context, health: Health, ask: ActivityResultLauncher<Set<String>>) {
+internal fun connectHealth(ctx: android.content.Context, health: Health, ask: ActivityResultLauncher<Set<String>>) {
     if (health == Health.ASK) ask.launch(healthRequest(ctx))
     else runCatching {
         ctx.startActivity(Intent(Intent.ACTION_VIEW,
@@ -192,140 +188,137 @@ private fun connectHealth(ctx: android.content.Context, health: Health, ask: Act
     }
 }
 
-// ---------- Fuentes ----------
+// ---------- Familias ----------
 
 @Composable
-private fun SourceSheet(kind: Kind, s: Snapshot, sessionOpen: Boolean, onDone: () -> Unit) {
+private fun FamilySheet(kind: Kind, s: Snapshot, onDone: () -> Unit) {
+    val d = s.today
+    val (color, title, points) = when (kind) {
+        Kind.LOCKED -> Triple(Accent, t("Celu bloqueado", "Phone locked"), d.lockedPoints)
+        Kind.MOVE -> Triple(Move, t("Movimiento", "Movement"), d.movePoints)
+        Kind.SOCIAL -> Triple(Social, t("Redes y desbloqueos", "Social & unlocks"), d.socialPoints)
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(title, color = Muted, fontSize = 15.sp)
+    }
+    Row(Modifier.padding(top = 6.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(points(points), color = Sand, fontSize = 72.sp, lineHeight = 72.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-3).sp, modifier = Modifier.alignByBaseline())
+        Text(t("hoy", "today"), color = Muted, fontSize = 18.sp, modifier = Modifier.alignByBaseline())
+    }
+    when (kind) {
+        Kind.LOCKED -> LockedDetail(s, onDone)
+        Kind.MOVE -> MoveDetail(s)
+        Kind.SOCIAL -> SocialDetail(s)
+    }
+}
+
+/** De dónde salen los puntos: qué es, cuánto va hoy, su regla en una línea y lo que suma. */
+@Composable
+private fun RuleRow(title: String, now: String, rule: String, points: Int) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(buildAnnotatedString {
+                append(title)
+                withStyle(SpanStyle(color = Muted, fontWeight = FontWeight.Normal)) { append(" · $now") }
+            }, color = Sand, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(rule, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        Text(points(points), color = if (points == 0) Muted else Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+    Hairline()
+}
+
+@Composable
+private fun LockedDetail(s: Snapshot, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val d = s.today
+    Hairline()
+    RuleRow(t("Bloqueado", "Locked"), if (d.blocks > 0) duration(d.blocks * 30) else t("todavía nada", "nothing yet"), t("1 punto cada 30 min, de 8 a 24 h", "1 point every 30 min, 8 am to midnight"), d.blocks)
+    RuleRow(t("Descanso largo", "Long rest"), if (d.restBonus > 0) t("2 h seguidas", "2 h straight") else t("ninguno hoy", "none today"), t("1 más cada 2 h sin desbloquear", "1 more every 2 h without unlocking"), d.restBonus)
+    RuleRow(t("Sesiones", "Sessions"), if (d.sessionBonus > 0) t("bloques ×2", "blocks ×2") else t("ninguna hoy", "none today"), t("Los bloques de una sesión valen doble", "Blocks in a session count double"), d.sessionBonus)
+    s.session?.let { (start, minutes) ->
+        Note(t("Sesión en curso · termina ${clock(start + minutes * 60_000L)}", "Session in progress · ends ${clock(start + minutes * 60_000L)}"), top = 24)
+        return
+    }
+    var picked by remember { mutableIntStateOf(60) }
+    Text(t("Empezar una sesión", "Start a session"), color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 24.dp))
+    Row(Modifier.padding(top = 12.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SESSION_OPTIONS.forEach { min ->
+            Column(
+                Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(16.dp)).background(Card)
+                    .border(if (min == picked) 2.dp else 1.dp, if (min == picked) Sand else Line, RoundedCornerShape(16.dp))
+                    .selectable(selected = min == picked, role = Role.RadioButton) { picked = min },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Text(duration(min), color = Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("+${sessionTotal(min)}", color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+    val end = clock(System.currentTimeMillis() + picked * 60_000L)
+    PrimaryButton(t("Empezar · termina $end", "Start · ends $end")) {
+        startSession(ctx, picked)
+        onDone()
+    }
+}
+
+@Composable
+private fun MoveDetail(s: Snapshot) {
     val ctx = LocalContext.current
     val d = s.today
     val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {}
-    // Pasos y ejercicio sin Health Connect: una sola hoja para conectarlo.
-    if ((kind == Kind.STEPS || kind == Kind.EXERCISE) && s.health != Health.ON) {
-        SourceHead(Sky, t("Pasos y ejercicio", "Steps and exercise"))
-        Big("—", t("sin conectar", "not connected"))
-        Next(t("Health Connect no está conectado", "Health Connect isn't connected"), 0f, Sky)
-        RuleText(t("Leemos tus pasos y tu ejercicio desde Health Connect. Nada sale de tu celu y no escribimos nada ahí.", "We read your steps and exercise from Health Connect. Nothing leaves your phone and we never write there."))
-        if (s.health != Health.NONE) {
-            Spacer(Modifier.height(24.dp))
-            PrimaryButton(t("Conectar Health Connect", "Connect Health Connect")) { connectHealth(ctx, s.health, ask) }
-        }
+    if (s.health != Health.ON) {
+        Text(t("Sumá tus pasos y tu ejercicio desde Health Connect. Nada sale de tu celu y no escribimos nada ahí.", "Earn points for steps and exercise from Health Connect. Nothing leaves your phone and we never write there."),
+            color = Sand, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(bottom = 24.dp))
+        PrimaryButton(t("Conectar", "Connect")) { connectHealth(ctx, s.health, ask) }
         return
     }
-    when (kind) {
-        Kind.BLOCKS, Kind.REST -> {
-            val blocks = kind == Kind.BLOCKS
-            val color = if (blocks) Moss else MossLight
-            SourceHead(color, if (blocks) t("Bloqueado", "Locked") else t("Descanso largo", "Long rest"))
-            if (blocks) Big("+${d.blocks}", t("${duration(d.blocks * 30)} contados", "${duration(d.blocks * 30)} counted")) else Big("+${d.restBonus}", t("por 2 h seguidas", "for 2 h straight"))
-            val unit = if (blocks) 30 else 120
-            val min = s.lastRestMin
-            if (min == null) Next(if (blocks) t("Bloqueá el celu 30 min para el primero", "Lock your phone for 30 min to get the first one") else t("Bloqueá el celu 2 h seguidas para el primero", "Lock your phone 2 h straight to get the first one"), 0f, color)
-            else Next(t("Tu último descanso: ${duration(min)} · faltaron ${unit - min % unit} min", "Your last break: ${duration(min)} · ${unit - min % unit} min short"), (min % unit) / unit.toFloat(), color)
-            RuleText(if (blocks) t("1 punto cada 30 min con el celu bloqueado, de 8 a 24 h. Cada 2 h seguidas, 1 más.", "1 point every 30 min with your phone locked, 8 am to midnight. Every 2 h straight, 1 more.")
-                else t("1 punto extra por cada 2 h seguidas sin desbloquear. Premia desconectarse de verdad, no juntar ratos.", "1 extra point for every 2 h straight without unlocking. It rewards really switching off, not adding up short breaks."))
-            if (blocks) SessionEntry(s, sessionOpen, onDone)
-        }
-        Kind.STEPS -> {
-            SourceHead(Sky, t("Pasos", "Steps"))
-            Big("+${d.stepBonus}", t("${thousands(d.steps)} pasos bloqueado", "${thousands(d.steps)} steps locked"))
-            val per = if (d.steps < STEPS_FULL_RATE) STEPS_PER_POINT else STEPS_PER_POINT * 2
-            val into = if (d.steps < STEPS_FULL_RATE) d.steps % per else (d.steps - STEPS_FULL_RATE) % per
-            Next(t("Te faltan ${thousands(per - into)} pasos", "${thousands(per - into)} steps to go"), into.toFloat() / per, Sky)
-            RuleText(t("1 punto cada 1.000 pasos con el celu en el bolsillo, bloqueado. Pasados los 10.000, cada 2.000.", "1 point every 1,000 steps with your phone locked in your pocket. Past 10,000, every 2,000."))
-        }
-        Kind.EXERCISE -> {
-            SourceHead(Lilac, t("Ejercicio", "Exercise"))
-            Big("+${d.exerciseBonus}", t("${duration(d.exerciseMin)} de ejercicio", "${duration(d.exerciseMin)} of exercise"))
-            val per = if (d.exerciseMin < EXERCISE_FULL_RATE_MIN) EXERCISE_MIN_PER_POINT else EXERCISE_MIN_PER_POINT * 2
-            val into = if (d.exerciseMin < EXERCISE_FULL_RATE_MIN) d.exerciseMin % per else (d.exerciseMin - EXERCISE_FULL_RATE_MIN) % per
-            Next(t("Próximo punto en ${per - into} min", "Next point in ${per - into} min"), into.toFloat() / per, Lilac)
-            val rows = d.exerciseByType.entries.sortedByDescending { it.value }
-            if (rows.isNotEmpty()) Spacer(Modifier.height(12.dp))
-            rows.forEachIndexed { i, (type, min) -> Source(Lilac, exerciseName(type), "", duration(min), last = i == rows.lastIndex) }
-            RuleText(t("Bici, gimnasio, natación: 1 punto cada 10 min la primera hora, después cada 20. Las sesiones cargadas a mano no cuentan.", "Cycling, gym, swimming: 1 point every 10 min for the first hour, then every 20. Workouts entered by hand don't count."))
-        }
-        Kind.SOCIAL -> {
-            SourceHead(Gold, t("Redes", "Social media"))
-            val avg = s.socialAvg
-            val over = avg?.let { d.socialMin - it }
-            Big(if (d.socialPenalty > 0) "−${d.socialPenalty}" else "0",
-                if (over != null && over > 0) t("${duration(over)} de más", "${duration(over)} over") else t("${duration(d.socialMin)} hoy", "${duration(d.socialMin)} today"))
-            when {
-                avg == null -> Next(t("Armando tu promedio · día ${s.historyCount + 1} de $HISTORY_DAYS", "Building your average · day ${s.historyCount + 1} of $HISTORY_DAYS"), (s.historyCount + 1f) / HISTORY_DAYS, Gold)
-                over!! < 0 -> {
-                    val scale = maxOf(avg, d.socialMin, 1) * 1.25f
-                    Next(t("Te quedan ${duration(-over)} hasta tu promedio", "${duration(-over)} left until your average"), d.socialMin / scale, Gold, avg / scale)
-                }
-                else -> Next(t("En ${SOCIAL_MIN_PER_POINT - over % SOCIAL_MIN_PER_POINT} min resta otro punto", "Another point off in ${SOCIAL_MIN_PER_POINT - over % SOCIAL_MIN_PER_POINT} min"),
-                    (over % SOCIAL_MIN_PER_POINT) / SOCIAL_MIN_PER_POINT.toFloat(), Gold)
-            }
-            RuleText(t("Hasta tu promedio no pasa nada. Después resta 1 punto cada 5 min. Si estás en un grupo de IRL, esos puntos van a su pozo.", "Up to your average nothing happens. After that, 1 point off every 5 min. If you're in an IRL group, those points go into its pot."))
-        }
-        Kind.UNLOCKS -> {
-            SourceHead(Rose, t("Desbloqueos", "Unlocks"))
-            val proj = unlockPoints(d.unlocks, s.unlockHistory)
-            Big("+$proj", t("si no desbloqueás más", "if you don't unlock again"), if (proj > 0) Sand else Faint)
-            if (s.unlockHistory.size >= HISTORY_DAYS) {
-                val avg = s.unlockHistory.average().toInt()
-                val scale = maxOf(avg, d.unlocks, 1) * 1.25f
-                Next(t("Vas ${d.unlocks} · tu promedio es $avg", "${d.unlocks} so far · your average is $avg"), d.unlocks / scale, Rose, avg / scale)
-            } else Next(t("Armando tu promedio de desbloqueos", "Building your unlock average"), (s.unlockHistory.size + 1f) / HISTORY_DAYS, Rose)
-            RuleText(t("1 punto cada 5 desbloqueos menos que tu promedio. Se suma al terminar el día.", "1 point for every 5 unlocks under your average. Added when the day ends."))
-        }
+    Hairline()
+    RuleRow(t("Pasos", "Steps"), t("${thousands(d.steps)} con el celu bloqueado", "${thousands(d.steps)} with your phone locked"),
+        t("1 punto cada 1.000 pasos. Los que das mirando el celu no cuentan.", "1 point every 1,000 steps. Steps taken while on your phone don't count."), d.stepBonus)
+    RuleRow(t("Ejercicio", "Exercise"), if (d.exerciseMin > 0) duration(d.exerciseMin) else t("nada hoy", "nothing today"),
+        t("1 punto cada 10 min de bici, gimnasio o natación.", "1 point every 10 min of cycling, gym or swimming."), d.exerciseBonus)
+    d.exerciseByType.entries.sortedByDescending { it.value }.forEach { (type, min) -> Source(Move, exerciseName(type), "", duration(min)) }
+    Note(t("Lo leemos de Health Connect. El ejercicio cargado a mano no cuenta. Pasados 10.000 pasos o 60 min, suma la mitad.", "Read from Health Connect. Exercise entered by hand doesn't count. Past 10,000 steps or 60 min, it earns half."))
+}
+
+/** Lo de hoy contra el promedio: la barra es hoy y la raya, el promedio. */
+@Composable
+private fun AgainstAverage(title: String, points: String, sub: String, today: Int, avg: Int?, faint: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(title, color = Sand, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(points, color = if (faint) Muted else Sand, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
+    Text(sub, color = Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    val scale = maxOf(avg ?: 0, today, 1) * if (avg != null && today > avg) 1f else 1.25f
+    ThinBar(today / scale, Social, avg?.let { it / scale })
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
-private fun SourceHead(color: Color, label: String) =
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-        Text(label, color = Muted, fontSize = 15.sp)
-    }
-
-@Composable
-private fun Next(label: String, fraction: Float, color: Color, marker: Float? = null) {
-    Label(label)
-    ThinBar(fraction, color, marker)
-}
-
-@Composable
-private fun RuleText(text: String) = Text(text, color = Body, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 20.dp))
-
-/** Sesión: los próximos bloques valen doble si no se desbloquea hasta el final. */
-@Composable
-private fun SessionEntry(s: Snapshot, startOpen: Boolean, onDone: () -> Unit) {
-    val ctx = LocalContext.current
-    var open by remember { mutableStateOf(startOpen) }
-    var picked by remember { mutableIntStateOf(60) }
-    Spacer(Modifier.height(28.dp))
-    val running = s.session
-    when {
-        running != null -> Text(t("Sesión en curso · termina ${clock(running.first + running.second * 60_000L)}", "Session in progress · ends ${clock(running.first + running.second * 60_000L)}"),
-            color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        !open -> OutlineButton(t("Doblar los próximos bloques", "Double the next blocks")) { open = true }
-        else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bg).padding(20.dp)) {
-            Text(t("Sesión: bloques ×2", "Session: blocks ×2"), color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text(t("Bloqueá el celu ahora. Si no lo desbloqueás hasta el final, valen doble. Si lo desbloqueás antes, no pasa nada.", "Lock your phone now. If you don't unlock it until the end, they count double. Unlock early and nothing happens."),
-                color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SESSION_OPTIONS.forEach { min ->
-                    Column(
-                        Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(16.dp)).background(SheetBg)
-                            .border(2.dp, if (min == picked) Sand else Line, RoundedCornerShape(16.dp))
-                            .clickable(role = Role.RadioButton) { picked = min },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(duration(min), color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text("+${min / 30}", color = Muted, fontSize = 12.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(t("Empezar · termina ${clock(System.currentTimeMillis() + picked * 60_000L)}", "Start · ends ${clock(System.currentTimeMillis() + picked * 60_000L)}")) {
-                startSession(ctx, picked)
-                onDone()
-            }
-        }
+private fun SocialDetail(s: Snapshot) {
+    val d = s.today
+    val learning = t("Aprendiendo tu promedio · día ${s.historyCount + 1} de $HISTORY_DAYS", "Learning your average · day ${s.historyCount + 1} of $HISTORY_DAYS")
+    val over = s.socialAvg?.let { d.socialMin - it }
+    AgainstAverage(t("Redes · ${duration(d.socialMin)}", "Social media · ${duration(d.socialMin)}"), points(-d.socialPenalty), when {
+        over == null -> learning
+        over > 0 -> t("${duration(over)} más que tu promedio. Cada 5 min de más resta 1.", "${duration(over)} over your average. Every 5 min over takes 1 off.")
+        else -> t("Te quedan ${duration(-over)} hasta tu promedio. Después, cada 5 min resta 1.", "${duration(-over)} left until your average. After that, every 5 min takes 1 off.")
+    }, d.socialMin, s.socialAvg, faint = d.socialPenalty == 0)
+    val avg = s.unlockHistory.takeIf { it.size >= HISTORY_DAYS }?.average()?.toInt()
+    val less = avg?.let { it - d.unlocks }
+    AgainstAverage(t("Desbloqueos · ${d.unlocks}", "Unlocks · ${d.unlocks}"), signed(unlockPoints(d.unlocks, s.unlockHistory)), when {
+        less == null -> learning
+        less > 0 -> t("$less menos que tu promedio. Se suma a la noche.", "$less under your average. Added tonight.")
+        else -> t("${-less} más que tu promedio. Esta noche no suma.", "${-less} over your average. Nothing to add tonight.")
+    }, d.unlocks, avg, faint = true) // a la noche: todavía no está en el total
+    if (s.groups.isNotEmpty() && d.socialPenalty > 0) {
+        val names = s.groups.map { it.name }.let { if (it.size == 1) it[0] else it.dropLast(1).joinToString(", ") + t(" y ", " and ") + it.last() }
+        Text(if (s.groups.size == 1) t("Van ${d.socialPenalty} al pozo de $names. Se reparte en la próxima juntada.", "${d.socialPenalty} go into the $names pot. It's split at the next hangout.")
+            else t("Van ${d.socialPenalty} al pozo de cada grupo: $names. Cada pozo se reparte en su próxima juntada.", "${d.socialPenalty} go into each group's pot: $names. Each pot is split at its next hangout."),
+            color = Sand, fontSize = 15.sp, lineHeight = 21.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp))
     }
 }
 
@@ -455,14 +448,14 @@ private fun DaySheet(date: LocalDate, s: Snapshot) {
     if (d == null && ronda.isEmpty()) { Note(t("Sin datos de ese día.", "No data for that day."), top = 0); return }
     val rows = buildList<@Composable () -> Unit> {
         if (d != null) {
-            add { Source(Moss, t("Bloqueado", "Locked"), duration(d.blocks * 30), "+${d.blocks}") }
-            if (d.restBonus > 0) add { Source(MossLight, t("Descanso largo", "Long rest"), t("2 h seguidas", "2 h straight"), "+${d.restBonus}") }
-            if (d.sessionBonus > 0) add { Source(Mint, t("Sesiones", "Sessions"), t("bloques ×2", "blocks ×2"), "+${d.sessionBonus}") }
-            if (d.stepBonus > 0) add { Source(Sky, t("Pasos", "Steps"), thousands(d.steps), "+${d.stepBonus}") }
-            if (d.exerciseBonus > 0) add { Source(Lilac, t("Ejercicio", "Exercise"), duration(d.exerciseMin), "+${d.exerciseBonus}") }
-            if (d.unlockBonus > 0) add { Source(Rose, t("Desbloqueos", "Unlocks"), "${d.unlocks}", "+${d.unlockBonus}") }
+            add { Source(Accent, t("Bloqueado", "Locked"), duration(d.blocks * 30), "+${d.blocks}") }
+            if (d.restBonus > 0) add { Source(Accent, t("Descanso largo", "Long rest"), t("2 h seguidas", "2 h straight"), "+${d.restBonus}") }
+            if (d.sessionBonus > 0) add { Source(Accent, t("Sesiones", "Sessions"), t("bloques ×2", "blocks ×2"), "+${d.sessionBonus}") }
+            if (d.stepBonus > 0) add { Source(Move, t("Pasos", "Steps"), thousands(d.steps), "+${d.stepBonus}") }
+            if (d.exerciseBonus > 0) add { Source(Move, t("Ejercicio", "Exercise"), duration(d.exerciseMin), "+${d.exerciseBonus}") }
+            if (d.unlockBonus > 0) add { Source(Social, t("Desbloqueos", "Unlocks"), "${d.unlocks}", "+${d.unlockBonus}") }
             if (d.goalBonus > 0) add { Source(Accent, t("Meta", "Goal"), "bonus", "+${d.goalBonus}") }
-            if (d.socialPenalty > 0) add { Source(Gold, t("Redes", "Social media"), duration(d.socialMin), "−${d.socialPenalty}") }
+            if (d.socialPenalty > 0) add { Source(Social, t("Redes", "Social media"), duration(d.socialMin), "−${d.socialPenalty}") }
         }
         ronda.forEach { e -> add { Source(Irl, t("IRL · ${e.label}", "IRL · ${e.label}"), "", signed(e.amount)) } }
     }
@@ -555,12 +548,12 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
 @Composable
 private fun RulesList() {
     val rows = listOf(
-        Triple(Moss, t("30 min bloqueado (8 a 24 h)", "30 min locked (8 am to midnight)"), "+1"),
-        Triple(MossLight, t("2 h seguidas", "2 h straight"), "+1"),
-        Triple(Sky, t("1.000 pasos bloqueado", "1,000 steps locked"), "+1"),
-        Triple(Lilac, t("10 min de ejercicio", "10 min of exercise"), "+1"),
-        Triple(Rose, t("5 desbloqueos menos", "5 fewer unlocks"), "+1"),
-        Triple(Gold, t("5 min de redes de más", "5 min over on social media"), "−1"),
+        Triple(Accent, t("30 min bloqueado (8 a 24 h)", "30 min locked (8 am to midnight)"), "+1"),
+        Triple(Accent, t("2 h seguidas", "2 h straight"), "+1"),
+        Triple(Move, t("1.000 pasos bloqueado", "1,000 steps locked"), "+1"),
+        Triple(Move, t("10 min de ejercicio", "10 min of exercise"), "+1"),
+        Triple(Social, t("5 desbloqueos menos", "5 fewer unlocks"), "+1"),
+        Triple(Social, t("5 min de redes de más", "5 min over on social media"), "−1"),
     )
     Hairline()
     rows.forEach { (c, t, v) -> Source(c, t, "", v) }
@@ -570,7 +563,7 @@ private fun RulesList() {
 internal fun NameField(name: String, label: String = t("¿Cómo te dicen?", "What should we call you?"), onChange: (String) -> Unit) =
     OutlinedTextField(name, { onChange(it.take(20)) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Sand, unfocusedTextColor = Sand,
-            focusedBorderColor = Moss, unfocusedBorderColor = Dim, focusedLabelColor = Moss, unfocusedLabelColor = Muted))
+            focusedBorderColor = Accent, unfocusedBorderColor = Dim, focusedLabelColor = Accent, unfocusedLabelColor = Muted))
 
 @Composable
 internal fun Confirm(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
@@ -611,7 +604,7 @@ private fun MeetingSheet(f: Final, me: String) {
         color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
     val rows = outcome(f).sortedByDescending { it.delta }
     val mine = rows.firstOrNull { it.id == me }
-    if (mine != null) Big(signed(mine.delta), t("para vos", "for you"), if (mine.delta > 0) Moss else Sand)
+    if (mine != null) Big(signed(mine.delta), t("para vos", "for you"), if (mine.delta > 0) Accent else Sand)
     if (f.from > 0) Text(t("Juntada de ${duration(((f.to - f.from) / 60_000).toInt())}", "${duration(((f.to - f.from) / 60_000).toInt())} hangout"), color = Muted, fontSize = 14.sp,
         modifier = Modifier.padding(top = 8.dp))
     Label(t("${rows.size} presentes", "${rows.size} present"))
@@ -621,13 +614,13 @@ private fun MeetingSheet(f: Final, me: String) {
 /** Las reglas de puntos para el onboarding. */
 @Composable
 internal fun androidx.compose.foundation.layout.ColumnScope.HowItWorks() {
-    Rule(Moss, t("1 punto cada 30 min", "1 point every 30 min"), t("con el celu bloqueado, entre las 8 y las 24 h. Dormir no cuenta.", "with your phone locked, between 8 am and midnight. Sleeping doesn't count."))
-    Rule(MossLight, t("Descanso largo", "Long rest"), t("1 punto extra cada 2 h seguidas sin desbloquear.", "1 extra point every 2 h straight without unlocking."))
-    Rule(Mint, t("Sesiones", "Sessions"), t("Elegí 30 min, 1 h o 2 h y bloqueá el celu. Si no lo desbloqueás hasta el final, los bloques valen doble.", "Pick 30 min, 1 h or 2 h and lock your phone. If you don't unlock until the end, the blocks count double."))
-    Rule(Rose, t("Menos desbloqueos", "Fewer unlocks"), t("1 punto cada 5 desbloqueos menos que tu promedio. Se suma al cerrar el día.", "1 point for every 5 unlocks under your average. Added when the day closes."))
-    Rule(Sky, t("Pasos desenchufados", "Unplugged steps"), t("1 punto cada 1.000 pasos con el celu bloqueado. Pasados los 10.000, cada 2.000.", "1 point every 1,000 steps with your phone locked. Past 10,000, every 2,000."))
-    Rule(Lilac, t("Ejercicio", "Exercise"), t("Bici, gimnasio, natación: 1 punto cada 10 min la primera hora, después cada 20.", "Cycling, gym, swimming: 1 point every 10 min for the first hour, then every 20."))
-    Rule(Gold, t("Redes de más restan", "Extra social media costs you"), t("Hasta tu promedio semanal no pasa nada. Después, 1 punto menos cada 5 min.", "Up to your weekly average nothing happens. After that, 1 point off every 5 min."))
+    Rule(Accent, t("1 punto cada 30 min", "1 point every 30 min"), t("con el celu bloqueado, entre las 8 y las 24 h. Dormir no cuenta.", "with your phone locked, between 8 am and midnight. Sleeping doesn't count."))
+    Rule(Accent, t("Descanso largo", "Long rest"), t("1 punto extra cada 2 h seguidas sin desbloquear.", "1 extra point every 2 h straight without unlocking."))
+    Rule(Accent, t("Sesiones", "Sessions"), t("Elegí 30 min, 1 h o 2 h y bloqueá el celu. Si no lo desbloqueás hasta el final, los bloques valen doble.", "Pick 30 min, 1 h or 2 h and lock your phone. If you don't unlock until the end, the blocks count double."))
+    Rule(Social, t("Menos desbloqueos", "Fewer unlocks"), t("1 punto cada 5 desbloqueos menos que tu promedio. Se suma al cerrar el día.", "1 point for every 5 unlocks under your average. Added when the day closes."))
+    Rule(Move, t("Pasos desenchufados", "Unplugged steps"), t("1 punto cada 1.000 pasos con el celu bloqueado. Pasados los 10.000, cada 2.000.", "1 point every 1,000 steps with your phone locked. Past 10,000, every 2,000."))
+    Rule(Move, t("Ejercicio", "Exercise"), t("Bici, gimnasio, natación: 1 punto cada 10 min la primera hora, después cada 20.", "Cycling, gym, swimming: 1 point every 10 min for the first hour, then every 20."))
+    Rule(Social, t("Redes de más restan", "Extra social media costs you"), t("Hasta tu promedio semanal no pasa nada. Después, 1 punto menos cada 5 min.", "Up to your weekly average nothing happens. After that, 1 point off every 5 min."))
     Rule(Ember, t("Meta y racha", "Goal and streak"), t("Al cumplir tu meta sumás un bonus y un día de racha. La racha multiplica el bonus, hasta ×2. ", "Hit your goal for a bonus and a streak day. The streak multiplies the bonus, up to ×2. ") +
         t("Un comodín por semana salva el primer día sin meta.", "One free pass a week saves the first day you miss your goal."))
 }
