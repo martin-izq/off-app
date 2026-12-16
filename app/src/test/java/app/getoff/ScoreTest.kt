@@ -213,6 +213,15 @@ class ScoreTest {
         assertEquals(null, weeksToLevel(2000, 1))
     }
 
+    @Test fun historyOpensOnTheLastFullWeek() {
+        fun d(s: String) = java.time.LocalDate.parse(s)
+        val first = d("2026-10-01")
+        assertEquals(d("2026-12-07"), historyWeek(d("2026-12-14"), first)) // lunes: la que terminó ayer
+        assertEquals(d("2026-12-07"), historyWeek(d("2026-12-19"), first)) // sábado
+        assertEquals(d("2026-12-14"), historyWeek(d("2026-12-20"), first)) // domingo: la que termina hoy
+        assertEquals(d("2026-12-14"), historyWeek(d("2026-12-16"), d("2026-12-15"))) // recién instalada
+    }
+
     @Test fun familiesAddUpToTheHero() {
         val d = Day(java.time.LocalDate.of(2026, 12, 16), blocks = 5, socialMin = 90, socialPenalty = 4, goal = 10, goalBonus = 0, unlocks = 9,
             closed = true, restBonus = 1, unlockBonus = 2, steps = 2640, exerciseMin = 20, sessionBonus = 2)

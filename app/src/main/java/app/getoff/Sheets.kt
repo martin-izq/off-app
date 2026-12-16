@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -80,7 +81,7 @@ sealed interface Sheet {
     data object RondaRules : Sheet
     data class Meeting(val f: Final) : Sheet
     data class Day(val date: LocalDate) : Sheet
-    data object ShareWeek : Sheet
+    data class ShareWeek(val monday: LocalDate) : Sheet
 }
 
 enum class Kind { LOCKED, MOVE, SOCIAL }
@@ -98,19 +99,19 @@ fun SheetContent(sheet: Sheet, s: Snapshot, open: (Sheet?) -> Unit, onChanged: (
             Sheet.RondaRules -> RondaRulesSheet()
             is Sheet.Meeting -> MeetingSheet(sheet.f, s.myId)
             is Sheet.Day -> DaySheet(sheet.date, s)
-            Sheet.ShareWeek -> ShareWeekSheet(s)
+            is Sheet.ShareWeek -> ShareWeekSheet(s, sheet.monday)
         }
     }
 
 /** Elegir con qué diseño compartir la semana. Cada semana arranca en otro, para no compartir siempre lo mismo. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShareWeekSheet(s: Snapshot) {
+private fun ShareWeekSheet(s: Snapshot, monday: LocalDate) {
     val ctx = LocalContext.current
-    val w = remember(s) { weekStats(s) }
+    val w = remember(s, monday) { weekStats(s, monday) }
     val styles = CardStyle.entries
     val pager = rememberPagerState(initialPage = w.weekNumber % styles.size) { styles.size }
-    SheetTitle(t("Compartir mi semana", "Share my week"))
+    SheetTitle(t("Compartir la semana", "Share the week"))
     HorizontalPager(pager, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 40.dp), pageSpacing = 12.dp) { i ->
         val preview by produceState<ImageBitmap?>(null, w, i) {
             value = withContext(Dispatchers.Default) { renderWeek(ctx, styles[i], w, 0.5f).asImageBitmap() }
@@ -134,7 +135,7 @@ private fun ShareWeekSheet(s: Snapshot) {
 
 @Composable
 private fun SheetTitle(text: String) =
-    Text(text, color = Sand, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp,
+    Text(text, color = Sand, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-0.8).sp,
         modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
 
 @Composable
@@ -257,8 +258,10 @@ private fun LockedDetail(s: Snapshot, onDone: () -> Unit) {
         }
     }
     val end = clock(System.currentTimeMillis() + picked * 60_000L)
+    val askNotifs = askNotifications()
     PrimaryButton(t("Empezar · termina $end", "Start · ends $end")) {
         startSession(ctx, picked)
+        askNotifs()
         onDone()
     }
 }
@@ -366,30 +369,37 @@ private fun GoalSheet(s: Snapshot, onSaved: () -> Unit) {
 
 @Composable
 private fun LevelSheet(s: Snapshot) {
-    Kicker(t("${thousands(s.totalPoints)} puntos", "${thousands(s.totalPoints)} points"))
-    Text(t("Nivel ${s.level}", "Level ${s.level}"), color = Sand, fontSize = 56.sp, fontWeight = FontWeight.SemiBold, lineHeight = 60.sp, letterSpacing = (-2).sp)
-    Text(if (s.level == LEVEL_MAX) t("el máximo", "the top") else t("faltan ${thousands(s.toNextLevel)} para el ${s.level + 1}", "${thousands(s.toNextLevel)} to level ${s.level + 1}"), color = Muted, fontSize = 13.sp)
-    Spacer(Modifier.height(16.dp))
-    val ronda = s.rondaLedger.sumOf { it.amount }
-    Source(null, t("Por tus días", "From your days"), "", thousands(s.totalPoints - ronda), last = ronda == 0)
-    if (ronda != 0) Source(null, t("Por IRL", "From IRL"), "", signed(ronda), last = true)
-    Spacer(Modifier.height(24.dp))
-    val bg = Bg
+    val max = s.level == LEVEL_MAX
+    Kicker(t("${thousands(s.totalPoints)} puntos en total", "${thousands(s.totalPoints)} points in total"))
+    Text(t("Nivel ${s.level}", "Level ${s.level}"), color = Sand, fontSize = 72.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 76.sp, letterSpacing = (-3.5).sp)
+    Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Track)) {
+        Box(Modifier.fillMaxWidth(s.levelProgress).height(10.dp).clip(CircleShape).background(Sand))
+    }
+    Text(if (max) AnnotatedString(t("Nivel máximo", "Top level")) else buildAnnotatedString {
+        append(t("Faltan ", ""))
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(thousands(s.toNextLevel)) }
+        append(t(" para el nivel ${s.level + 1}.", " to level ${s.level + 1}."))
+        // El ritmo de los últimos 7 días, hoy incluido.
+        val from = s.today.date.minusDays(6)
+        val week = s.days.filter { !it.date.isBefore(from) }.sumOf { it.total } + s.rondaLedger.filter { !it.date.isBefore(from) }.sumOf { it.amount }
+        weeksToLevel(s.toNextLevel, week)?.let {
+            append(if (it == 1) t(" A tu ritmo, menos de una semana.", " At your pace, less than a week.") else t(" A tu ritmo, unas $it semanas.", " At your pace, about $it weeks."))
+        }
+    }, color = Sand, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
     (LEVEL_MAX downTo 1).forEach { n ->
         val current = n == s.level
         Hairline()
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(if (n < s.level) Sand else if (current) Accent else Line), contentAlignment = Alignment.Center) {
-                Text("$n", color = if (n <= s.level) bg else Faint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.size(32.dp).clip(CircleShape).background(if (n < s.level) Sand else if (current) Accent else Track), contentAlignment = Alignment.Center) {
+                Text("$n", color = if (n < s.level) Bg else if (current) Color(0xFF121212) else Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
-            Text(t("Nivel $n", "Level $n"), color = if (n <= s.level) Sand else Faint, fontSize = 15.sp,
-                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-            Text(thousands(levelStart(n)), color = Muted, fontSize = 13.sp)
+            Text(t("Nivel $n", "Level $n"), color = if (n <= s.level) Sand else Muted, fontSize = 16.sp,
+                fontWeight = if (current) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(thousands(levelStart(n)), color = Muted, fontSize = 15.sp)
         }
     }
     Hairline()
-    Note(if (s.level == LEVEL_MAX) t("Llegaste arriba de todo. Los puntos siguen sumando para tu historial y tus grupos.", "You made it to the top. Points still count for your history and your groups.")
-        else t("Cinco niveles. Los puntos solo suman: tu nivel nunca baja.", "Five levels. Points only go up: your level never drops."))
+    Note(t("Tu nivel nunca baja, aunque pierdas puntos en una juntada.", "Your level never drops, even if you lose points at a hangout."))
 }
 
 // ---------- Racha ----------
@@ -491,11 +501,14 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
     when (page) {
         Page.MAIN -> {
             SheetTitle(t("Ajustes", "Settings"))
-            Hairline()
-            Item(t("Nombre", "Name"), s.nickname ?: t("elegir", "choose")) { page = Page.NAME }
-            Item(t("Meta diaria", "Daily goal"), hours(s.nextGoal)) { open(Sheet.Goal) }
-            Item(t("Permisos", "Permissions"), t("$granted de $total", "$granted of $total"), if (granted < total) Accent else Muted, bold = granted < total) { page = Page.PERMS }
-            Item(t("Cómo se suma", "How points work"), "") { page = Page.RULES }
+            Rows {
+                SettingRow(LineIcons.PERSON, t("Nombre", "Name"), s.nickname ?: t("elegir", "choose")) { page = Page.NAME }
+                SettingRow(LineIcons.TARGET, t("Meta diaria", "Daily goal"), t("${s.nextGoal} puntos", "${s.nextGoal} points")) { open(Sheet.Goal) }
+                SettingRow(LineIcons.BELL, t("Avisos", "Notifications"), if (notifs) t("activos", "on") else t("apagados", "off")) { openNotificationSettings(ctx) }
+                SettingRow(LineIcons.SHIELD, t("Permisos", "Permissions"), t("$granted de $total", "$granted of $total"), last = true) { page = Page.PERMS }
+            }
+            Spacer(Modifier.height(12.dp))
+            Rows { SettingRow(LineIcons.HELP, t("Cómo se suma", "How points work"), "", last = true) { page = Page.RULES } }
             val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
             Text(t("Todo queda en tu celu. off. $version", "Everything stays on your phone. off. $version"), color = Faint, fontSize = 13.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
@@ -524,7 +537,7 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
             Hairline()
             Item(t("Acceso al uso", "Usage access"), t("activo", "on")) { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             Item(t("Notificaciones", "Notifications"), if (notifs) t("activas", "on") else t("apagadas", "off"), last = s.health == Health.NONE) {
-                ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                openNotificationSettings(ctx)
             }
             when (s.health) {
                 Health.NONE -> Unit
@@ -544,19 +557,67 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
     }
 }
 
-/** Las reglas en una línea cada una: Ajustes y su hoja. */
+private fun openNotificationSettings(ctx: android.content.Context) =
+    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+
+/** Un grupo de filas en su tarjeta. */
+@Composable
+private fun Rows(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(horizontal = 16.dp)) { content() }
+
+@Composable
+private fun SettingRow(icon: LineIcons, label: String, value: String, last: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LineIcon(icon, Sand, "", 22.dp)
+        Text(label, color = Sand, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        if (value.isNotEmpty()) Text(value, color = Muted, fontSize = 16.sp)
+        LineIcon(LineIcons.NEXT, Muted, "", 18.dp)
+    }
+    if (!last) Hairline()
+}
+
+/** Todas las reglas, por familia: Ajustes y su hoja. */
 @Composable
 private fun RulesList() {
-    val rows = listOf(
-        Triple(Accent, t("30 min bloqueado (8 a 24 h)", "30 min locked (8 am to midnight)"), "+1"),
-        Triple(Accent, t("2 h seguidas", "2 h straight"), "+1"),
-        Triple(Move, t("1.000 pasos bloqueado", "1,000 steps locked"), "+1"),
-        Triple(Move, t("10 min de ejercicio", "10 min of exercise"), "+1"),
-        Triple(Social, t("5 desbloqueos menos", "5 fewer unlocks"), "+1"),
-        Triple(Social, t("5 min de redes de más", "5 min over on social media"), "−1"),
-    )
+    Text(t("Tres cosas suman y una resta. Eso es todo.", "Three things add up and one takes away. That's it."), color = Muted, fontSize = 16.sp, lineHeight = 22.sp,
+        modifier = Modifier.padding(bottom = 20.dp))
+    RuleGroup(Accent, t("Celu bloqueado", "Phone locked"),
+        t("Cada 30 min bloqueado (8 a 24 h)", "Every 30 min locked (8 am to midnight)") to "+1",
+        t("Cada 2 h seguidas", "Every 2 h straight") to "+1",
+        t("En una sesión, cada bloque", "In a session, each block") to "×2")
+    RuleGroup(Move, t("Movimiento", "Movement"),
+        t("Cada 1.000 pasos con el celu bloqueado", "Every 1,000 steps with your phone locked") to "+1",
+        t("Cada 10 min de ejercicio", "Every 10 min of exercise") to "+1",
+        note = t("Pasados 10.000 pasos o 60 min de ejercicio, suma la mitad.", "Past 10,000 steps or 60 min of exercise, it adds half."))
+    RuleGroup(Social, t("Redes y desbloqueos", "Social & unlocks"),
+        t("Cada 5 desbloqueos menos que tu promedio", "Every 5 unlocks under your average") to "+1",
+        t("Cada $SOCIAL_MIN_PER_POINT min de redes sobre tu promedio", "Every $SOCIAL_MIN_PER_POINT min of social media over your average") to "−1",
+        note = t("Las redes restan hasta $SOCIAL_PENALTY_CAP por día.", "Social media takes away up to $SOCIAL_PENALTY_CAP a day."))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(t("Meta del día", "Daily goal"), color = Sand, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(t("Cumplirla suma el 20 % de tu meta, hasta el doble con racha.", "Hitting it adds 20% of your goal, up to double with a streak."), color = Sand, fontSize = 15.sp, lineHeight = 21.sp)
+        Text(t("Cada día de meta suma a tu racha. Si fallás un día, el comodín de la semana te la cuida.", "Every goal day adds to your streak. Miss one and your weekly free pass protects it."),
+            color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+    }
+}
+
+@Composable
+private fun RuleGroup(color: Color, title: String, vararg rules: Pair<String, String>, note: String? = null) {
     Hairline()
-    rows.forEach { (c, t, v) -> Source(c, t, "", v) }
+    Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape).background(color))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, color = Sand, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+            rules.forEach { (rule, value) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(rule, color = Sand, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                    Text(value, color = if (value.startsWith("−")) Muted else Sand, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            note?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 19.sp) }
+        }
+    }
 }
 
 @Composable
@@ -584,9 +645,9 @@ private fun RondaRulesSheet() {
         t("Si alguien se pasa de redes, esos puntos van al pozo de cada uno de sus grupos.", "Go over on social media and those points go into the pot of each of your groups."),
         t("El pozo se reparte solo en persona, entre los presentes, según lo que ganó cada uno.", "The pot is only split in person, among those present, by what each one earned."),
         t("En una juntada, cada 30 min con todos los celus bloqueados vale doble. Cada desbloqueo pone $UNLOCK_FINE en el pozo.", "At a hangout, every 30 min with every phone locked counts double. Every unlock puts $UNLOCK_FINE into the pot."),
-        t("Uno arranca la juntada y los demás escanean su código. Para terminar, ese mismo escanea el código de cada uno y todos escanean su código final.",
-            "One person starts the hangout and everyone else scans their code. To finish, that same person scans everyone's code and everyone scans their final code."),
-        t("Sin servidor: todo viaja por QR, de celu a celu.", "No server: everything travels by QR, phone to phone."),
+        t("El QR se escanea una vez, para entrar al grupo. Después los celus cercanos se suman y se reparten solos. Si no conectan, queda el QR.",
+            "You scan the QR once, to join the group. After that, nearby phones join and settle on their own. If they don't connect, use the QR."),
+        t("Sin servidor: todo va de celu a celu.", "No server: everything goes phone to phone."),
     ).forEachIndexed { i, t ->
         Hairline()
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {

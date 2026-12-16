@@ -20,7 +20,7 @@ import java.time.temporal.WeekFields
 
 data class WeekDay(val date: LocalDate, val lockedMin: Int, val met: Boolean, val today: Boolean, val future: Boolean)
 
-/** Lo de la semana que muestran las tarjetas, de lunes a hoy. */
+/** Lo de la semana que muestran las tarjetas, de lunes a domingo (o a hoy, si es la que corre). */
 data class WeekStats(
     val monday: LocalDate,
     val days: List<WeekDay>, // lunes a domingo
@@ -36,20 +36,21 @@ data class WeekStats(
     val weekNumber get() = monday.get(WeekFields.ISO.weekOfWeekBasedYear())
 }
 
-fun weekStats(s: Snapshot): WeekStats {
+fun weekStats(s: Snapshot, monday: LocalDate = weekOf(s.today.date)): WeekStats {
     val today = s.today.date
-    val monday = weekOf(today)
+    val sunday = monday.plusDays(6)
     val byDate = s.days.associateBy { it.date }
     val days = (0L..6L).map(monday::plusDays).map { d ->
         val day = byDate[d]
         WeekDay(d, (day?.blocks ?: 0) * 30, day?.met == true, d == today, d.isAfter(today))
     }
-    val week = s.days.filter { !it.date.isBefore(monday) }
-    val irl = s.rondaLedger.filter { !it.date.isBefore(monday) }.sumOf { it.amount }
+    val week = s.days.filter { it.date in monday..sunday }
+    val irl = s.rondaLedger.filter { it.date in monday..sunday }.sumOf { it.amount }
     return WeekStats(
         monday, days, days.sumOf { it.lockedMin }, week.sumOf { it.total } + irl,
-        week.count { it.met }, week.count { it.closed || it.met }, s.streak,
-        week.sumOf { it.steps }, week.sumOf { it.exerciseMin }, recoveredMinutes(s.days.map { it.socialMin }),
+        week.count { it.met }, week.count { it.closed || it.met },
+        if (today in monday..sunday) s.streak else streak(keptByDate(s.days, s.frozen, sunday).reversed()),
+        week.sumOf { it.steps }, week.sumOf { it.exerciseMin }, recoveredMinutes(s.days.filter { !it.date.isAfter(sunday) }.map { it.socialMin }, week.size),
     )
 }
 

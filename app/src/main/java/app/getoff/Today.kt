@@ -135,43 +135,22 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
             }
         }, color = Sand, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 14.dp))
     }
-    val session = s.session
-    if (session != null) ActiveSession(session.first, session.second) { cancelSession(ctx); onChanged() }
-    else if (d.met) {
+    val askNotifs = askNotifications()
+    if (d.met) {
         Spacer(Modifier.height(18.dp))
-        OutlineButton(t("Compartir la semana", "Share your week")) { open(Sheet.ShareWeek) }
+        OutlineButton(t("Compartir la semana", "Share your week")) { open(Sheet.ShareWeek(weekOf(d.date))) }
     } else if (!sleeping) {
         Spacer(Modifier.height(18.dp))
         val minutes = sessionFor(missing)
         PrimaryButton(t("Bloquear ${duration(minutes)} · vale doble", "Lock for ${duration(minutes)} · counts double")) {
             startSession(ctx, minutes)
+            askNotifs()
             onChanged()
         }
     }
 }
 
 private fun days(n: Int) = t(if (n == 1) "1 día" else "$n días", if (n == 1) "1 day" else "$n days")
-
-/** Sesión en curso, en tinta. Con la app abierta solo se ve durante la gracia: abrirla después es desbloquear. */
-@Composable
-private fun ActiveSession(start: Long, minutes: Int, onCancel: () -> Unit) {
-    val end = start + minutes * 60_000L
-    Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sand).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Sesión en curso · bloques ×2", "Session in progress · blocks ×2"), color = Bg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(duration(minutes), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
-        val f = ((System.currentTimeMillis() - start).toFloat() / (end - start)).coerceIn(0f, 1f)
-        Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Body)) {
-            Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(Accent))
-        }
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Bloqueá el celu. Termina a las ${clock(end)}.", "Lock your phone. Ends at ${clock(end)}."), color = Bg, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(t("Cancelar", "Cancel"), color = Bg, fontSize = 13.sp, modifier = Modifier.heightIn(min = 44.dp)
-                .clickable(role = Role.Button, onClick = onCancel).padding(horizontal = 4.dp, vertical = 12.dp))
-        }
-    }
-}
 
 /** La semana de lunes a domingo: cumplida, salvada con comodín, perdida o por venir. Hoy se llena hacia la meta. */
 @Composable

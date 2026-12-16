@@ -313,6 +313,10 @@ fun recoveredMinutes(socialMin: List<Int>, week: Int = 7): Int =
 
 fun weekOf(date: LocalDate): LocalDate = date.with(java.time.DayOfWeek.MONDAY)
 
+/** La semana con que abre Historial: la última completa (el domingo, la que termina). Si no hay datos de esa, la que corre. */
+fun historyWeek(today: LocalDate, first: LocalDate): LocalDate =
+    weekOf(today.minusDays(6)).let { if (weekOf(first).isAfter(it)) weekOf(today) else it }
+
 /**
  * Comodín semanal: uno por semana (lun–dom), se aplica solo al primer día cerrado sin meta que cortaría
  * una racha en curso. No se acumula. Si un día salvado termina con la meta cumplida (pasos que llegan

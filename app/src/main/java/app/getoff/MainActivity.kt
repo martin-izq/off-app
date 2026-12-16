@@ -201,6 +201,12 @@ internal fun Home(s: Snapshot, startTab: Int, onChanged: () -> Unit) {
     var tab by remember { mutableIntStateOf(startTab) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     val open: (Sheet?) -> Unit = { sheet = it }
+    // Con una sesión en curso no hay otra cosa para hacer: la pantalla es esa.
+    s.session?.let { (start, minutes) ->
+        val ctx = LocalContext.current
+        SessionScreen(start, minutes, onEnd = onChanged) { cancelSession(ctx); onChanged() }
+        return
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Crossfade(tab, Modifier.weight(1f), animationSpec = tween(200), label = "tab") { t ->
