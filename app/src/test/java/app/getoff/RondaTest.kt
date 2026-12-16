@@ -32,14 +32,55 @@ class RondaTest {
         assertEquals(3, togetherBonus(listOf(a, b), 0, 200 * min))
     }
 
+    private fun fines(to: Long, vararg locked: Pair<String, List<LongRange>>) =
+        outcome(Final("n", "r", 1, to, locked.map { (id, l) -> Member(id, id, 0, 0, l) })).associate { it.id to it.fine / UNLOCK_FINE }
+
     @Test fun everyUnlockCountsFromWhenTheLastOneLocks() {
-        val locked = mapOf(
-            "ana" to listOf(5 * min..40 * min), // bloqueó antes que todos y desbloquea a los 40
-            "beto" to listOf(2 * min..4 * min, 10 * min..30 * min, 35 * min..50 * min), // lo de antes no cuenta; después, dos
-        )
-        assertEquals(mapOf("ana" to 1, "beto" to 2), unlockCounts(locked, 0, 100 * min))
-        assertEquals(mapOf("ana" to 0, "beto" to 0), unlockCounts(locked, 0, 20 * min)) // nadie desbloqueó todavía
-        assertEquals(emptyMap<String, Int>(), unlockCounts(mapOf("ana" to listOf(0L..10 * min), "beto" to listOf(20 * min..30 * min)), 0, 100 * min))
+        val ana = "ana" to listOf(5 * min..40 * min) // bloqueó antes que todos y desbloquea a los 40
+        val beto = "beto" to listOf(2 * min..4 * min, 10 * min..30 * min, 35 * min..50 * min) // lo de antes no cuenta; después, dos
+        assertEquals(mapOf("ana" to 1, "beto" to 2), fines(100 * min, ana, beto))
+        assertEquals(mapOf("ana" to 0, "beto" to 0), fines(20 * min, ana, beto)) // nadie desbloqueó todavía
+        assertEquals(mapOf("ana" to 0, "beto" to 0), fines(100 * min, "ana" to listOf(0L..10 * min), "beto" to listOf(20 * min..30 * min)))
+    }
+
+    private val t0 = 1_700_000_040_000L / min * min
+    private fun at(m: Int) = t0 + m * min
+    private fun late(locked: List<LongRange>) = outcome(Final("n", "r", t0, at(180), listOf(
+        Member("a", "Ana", 0, 0, listOf(t0..at(180))),
+        Member("b", "Beto", 0, 0, listOf(t0..at(180))),
+        Member("c", "Caro", 0, 0, locked, since = at(60)),
+    ))).associateBy { it.id }
+
+    @Test fun lateArrivalCountsFromArrival() {
+        val o = late(listOf(at(62)..at(180)))
+        assertEquals(blockPoints(listOf(t0..at(180))), o.getValue("a").bonus) // su llegada no les corta el bloque
+        assertEquals(blockPoints(listOf(at(62)..at(180))), o.getValue("c").bonus)
+        assertTrue(o.values.all { it.fine == 0 })
+    }
+
+    @Test fun lateArrivalPaysOnlyItsOwnUnlocksAfterArriving() {
+        val o = late(listOf(at(62)..at(100), at(101)..at(180)))
+        assertEquals(UNLOCK_FINE, o.getValue("c").fine)
+        assertEquals(0, o.getValue("a").fine)
+        assertTrue(o.getValue("a").bonus < blockPoints(listOf(t0..at(180)))) // ya adentro, sí corta
+    }
+
+    @Test fun lateArrivalThatNeverLocksBreaksTheBlocksAfterAGrace() {
+        val o = late(emptyList())
+        assertEquals(blockPoints(listOf(t0..at(65))), o.getValue("a").bonus)
+        assertEquals(0, o.getValue("c").bonus)
+    }
+
+    @Test fun joiningAtTheStartIsNotLate() {
+        assertEquals(t0, sinceFor(t0, at(10)))
+        assertEquals(at(11), sinceFor(t0, at(11)))
+    }
+
+    @Test fun oldMeetingsStillShow() {
+        val old = "D2|F|n|r|$t0|${at(60)}|a,Ana,3,1,0-60~b,Beto,0,0,0-60"
+        assertNull(decode(old))
+        assertEquals(listOf("Ana", "Beto"), decodeMeeting(old)?.members?.map { it.name })
+        assertNull(decodeMeeting(old.replace("D2", "D1")))
     }
 
     @Test fun codesFromAnotherVersionAreRecognized() {
@@ -53,7 +94,7 @@ class RondaTest {
         val from = 1_700_000_000_000L
         val f = Final("n1", "r1", from, from + 120 * min, listOf(
             Member("a", "Ana", 30, 0, listOf(from..from + 60 * min)),
-            Member("b", "Beto", 10, 20, emptyList()),
+            Member("b", "Beto", 10, 20, emptyList(), since = from + 60 * min),
         ))
         assertEquals(f, decode(encode(f)))
         val sala = Sala("n1", "r1", from, "Ana", "Los del jueves")

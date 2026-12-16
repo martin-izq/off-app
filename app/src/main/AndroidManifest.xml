@@ -10,6 +10,19 @@
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
+    <!-- off. no usa internet. Las métricas de los lectores de Google lo agregan solas: se saca el permiso y también
+         el servicio que las manda, que sin permiso fallaría. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <!-- Cerrar la juntada por conexión cercana. Solo Android 13 o más: antes pediría ubicación, y ahí queda el QR. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" android:minSdkVersion="33" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" android:minSdkVersion="33" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:minSdkVersion="33" android:usesPermissionFlags="neverForLocation" />
+    <!-- Google los documenta solo hasta Android 12, pero sin ellos Nearby no arranca en Android 16 (error 8032). No se le preguntan a nadie. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:minSdkVersion="33" android:usesPermissionFlags="neverForLocation" />
+
     <!-- Android 13 o menos: Health Connect es una app aparte. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
@@ -42,6 +55,9 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
         <!-- Que Play Services baje el lector de QR al instalar, no recién al primer escaneo. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

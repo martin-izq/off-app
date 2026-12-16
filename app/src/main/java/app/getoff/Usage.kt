@@ -187,7 +187,7 @@ suspend fun snapshot(ctx: Context): Snapshot {
         myId = store.myId,
         groups = store.groups.map { g ->
             val gs = store.group(g.id)
-            GroupView(g.id, g.name, sinceSettle(store, g.id, cumulative), gs.juntada, gs.meetings().mapNotNull { decode(it) as? Final }.reversed(), gs.pending)
+            GroupView(g.id, g.name, sinceSettle(store, g.id, cumulative), gs.juntada, gs.meetings().mapNotNull(::decodeMeeting).reversed(), gs.pending, gs.arrived)
         },
         historyCount = history.size,
         nextGoal = store.nextGoal(today.date),
@@ -204,6 +204,7 @@ data class GroupView(
     val juntada: Juntada?,
     val meetings: List<Final>, // del más nuevo al más viejo
     val pending: Pending? = null, // encuentro al que me falta escanear el código final
+    val arrived: Long? = null, // llegué tarde a una juntada en curso: se conecta recién al cierre
 )
 
 // ---------- IRL ----------
@@ -231,10 +232,10 @@ fun joinGroup(store: Store, g: Group) {
 }
 
 /** Lo que llevo a un encuentro del grupo. Con juntada, también mis bloqueos de [from, to). */
-fun myMember(ctx: Context, store: Store, group: String, from: Long, to: Long): Member {
+fun myMember(ctx: Context, store: Store, group: String, from: Long, to: Long, since: Long = from): Member {
     val (e, d) = sinceSettle(store, group)
-    val locked = if (from > 0) lockedBetween(ctx, from, to) else emptyList()
-    return Member(store.myId, store.nickname ?: "?", e, d, locked)
+    val locked = if (from > 0) lockedBetween(ctx, since, to) else emptyList()
+    return Member(store.myId, store.nickname ?: "?", e, d, locked, if (since > from) since else 0)
 }
 
 /** Como viaja por QR: así se compara con lo que vuelve en el código final. */
@@ -258,6 +259,7 @@ fun applyFinal(store: Store, f: Final, mine: Member): String? {
     g.settledEarned += me.earned
     g.settledDebt += me.debt
     g.juntada = null
+    g.arrived = null
     g.pending = null
     g.lastFinal = f.nonce
     g.addMeeting(encode(f))

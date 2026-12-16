@@ -144,8 +144,13 @@ class Store(ctx: Context) {
 
         /** Juntada en curso. */
         var juntada: Juntada?
-            get() = p.getString(k("juntada"), null)?.split(";")?.let { Juntada(it[0].toLong(), it[1], it.getOrElse(2) { "" }, it.getOrNull(3) == "1") }
-            set(v) = p.edit().putString(k("juntada"), v?.let { "${it.from};${it.nonce};${cleanName(it.host)};${if (it.mine) 1 else 0}" }).apply()
+            get() = p.getString(k("juntada"), null)?.split(";")?.let { Juntada(it[0].toLong(), it[1], it.getOrElse(2) { "" }, it.getOrNull(3) == "1", it.getOrNull(4)?.toLong() ?: it[0].toLong()) }
+            set(v) = p.edit().putString(k("juntada"), v?.let { "${it.from};${it.nonce};${cleanName(it.host)};${if (it.mine) 1 else 0};${it.since}" }).apply()
+
+        /** Llegué tarde y toqué «Llegué»: cuándo. Se olvida a las 24 h, al sumarme o al cancelar. */
+        var arrived: Long?
+            get() = p.getLong(k("arrived"), 0).takeIf { System.currentTimeMillis() - it < 86_400_000L }
+            set(v) = p.edit().putLong(k("arrived"), v ?: 0).apply()
 
         /** Último código final aplicado: para no cobrar dos veces el mismo encuentro. */
         var lastFinal: String?
@@ -224,8 +229,8 @@ class Store(ctx: Context) {
     }
 }
 
-/** Juntada en curso: desde cuándo, su código, quién la arrancó y si fui yo. Quien la arranca es quien la termina. */
-data class Juntada(val from: Long, val nonce: String, val host: String, val mine: Boolean)
+/** Juntada en curso: desde cuándo, su código, quién la arrancó, si fui yo y desde cuándo estoy (si llegué tarde). Quien la arranca es quien la termina. */
+data class Juntada(val from: Long, val nonce: String, val host: String, val mine: Boolean, val since: Long = from)
 
 /** Un grupo de IRL: su id viaja en los QR y el nombre lo pone quien lo crea. */
 data class Group(val id: String, val name: String)
