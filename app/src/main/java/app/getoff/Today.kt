@@ -122,9 +122,12 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
         Head((s.nickname?.let { t("$it, tenés", "$it, you have") } ?: t("Tenés", "You have")),
             t("Hoy ${d.toGoal.coerceAtLeast(0)}/${d.goal}", "Today ${d.toGoal.coerceAtLeast(0)}/${d.goal}"), Sheet.Goal)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(thousands(s.totalPoints), color = Sand, fontSize = if (s.totalPoints >= 10_000) 88.sp else 112.sp, lineHeight = 104.sp,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = (-5.6).sp, modifier = Modifier.alignByBaseline())
-            Text(t("puntos", "points"), color = Muted, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+            // Con miles el número no entra a 112 en un celu angosto y empuja «puntos» letra por letra hacia abajo.
+            val size = when { s.totalPoints < 1_000 -> 112.sp; s.totalPoints < 10_000 -> 76.sp; else -> 64.sp }
+            Text(thousands(s.totalPoints), color = Sand, fontSize = size, lineHeight = size * 0.93f, maxLines = 1, softWrap = false,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = size * -0.05f, modifier = Modifier.alignByBaseline())
+            Text(t("puntos", "points"), color = Muted, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                modifier = Modifier.alignByBaseline())
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
             Text(t("Nivel ${s.level}", "Level ${s.level}"), color = Sand, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
