@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- off. no usa internet. Las métricas de los lectores de Google lo agregan solas: se saca el permiso y también
+         el servicio que las manda, que sin permiso fallaría. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
