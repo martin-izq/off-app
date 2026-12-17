@@ -502,7 +502,7 @@ private fun BigNumber(n: String, unit: String, color: Color = Sand, size: Int = 
 @Composable
 private fun Row2(
     title: String, sub: String, subColor: Color, value: String, valueColor: Color = Sand,
-    bold: Boolean = false, onClick: (() -> Unit)? = null,
+    bold: Boolean = false, live: Boolean = false, onClick: (() -> Unit)? = null,
 ) = Column {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -513,7 +513,12 @@ private fun Row2(
             Text(title, color = Sand, fontSize = 15.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
             if (sub.isNotEmpty()) Text(sub, color = subColor, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        if (value.isNotEmpty()) Text(value, color = valueColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // En curso: el punto naranja y la palabra, como en la sesión y el modo mesa.
+        if (live) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
+            Text(t("En curso", "In progress"), color = Sand, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        else if (value.isNotEmpty()) Text(value, color = valueColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (onClick != null) Text("›", color = Faint, fontSize = 16.sp)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
@@ -571,7 +576,6 @@ private fun IrlGroups(s: Snapshot, open: (Sheet) -> Unit, notice: String?, onOpe
     s.groups.forEach { g ->
         val last = g.meetings.firstOrNull()
         val (sub, subColor) = when {
-            g.juntada != null -> t("juntada en curso", "hangout in progress") to Accent
             g.pending != null -> t("falta escanear el código final", "final code not scanned yet") to ErrFg
             last != null -> t("${last.members.size} personas · última juntada ${ago(last.to)}", "${last.members.size} people · last hangout ${ago(last.to)}") to Muted
             else -> t("todavía sin juntadas", "no hangouts yet") to Muted
@@ -579,8 +583,8 @@ private fun IrlGroups(s: Snapshot, open: (Sheet) -> Unit, notice: String?, onOpe
         val debt = g.sinceSettle.second
         val delta = last?.mine(s.myId)?.delta
         Row2(g.name, sub, subColor,
-            if (debt > 0) t("debés $debt", "you owe $debt") else delta?.let(::signed).orEmpty(),
-            if (debt <= 0 && (delta ?: 0) > 0) Accent else Sand, bold = true) { onOpen(g.id) }
+            if (debt > 0) t("ponés $debt", "you put in $debt") else delta?.let(::signed).orEmpty(),
+            if (debt <= 0 && (delta ?: 0) > 0) Accent else Sand, bold = true, live = g.juntada != null) { onOpen(g.id) }
     }
     Spacer(Modifier.height(32.dp))
     PrimaryButton(t("Nuevo grupo", "New group"), onClick = onNew)
