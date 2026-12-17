@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>off. — Life happens off.</title>
-<meta name="description" content="Put your phone down. Score points.">
+<meta name="description" content="Put your phone down, score points and get together with your people.">
 <meta property="og:title" content="off. — Life happens off.">
-<meta property="og:description" content="Put your phone down. Score points.">
+<meta property="og:description" content="Put your phone down, score points and get together with your people.">
 <meta property="og:image" content="https://martin-izq.github.io/off-app/og.png">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .mono{font-family:var(--mono)}
 .eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;color:var(--muted);line-height:1.6}
 .wrap{max-width:1440px;margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:clamp(20px,3vw,32px) var(--pad)}
+header{position:sticky;top:0;z-index:10;background:var(--bg);transition:background .3s;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:clamp(20px,3vw,32px) var(--pad)}
 .logo{font-size:34px;font-weight:800;letter-spacing:-0.04em}
 .nav{display:flex;align-items:center;gap:clamp(16px,2.5vw,28px);font-family:var(--mono);font-size:14px}
 .lang{display:flex;gap:20px}
@@ -61,8 +61,8 @@ h2{font-weight:800;letter-spacing:-0.05em;line-height:.95;text-wrap:balance}
 .rows li:last-child{border-bottom:1px solid var(--line)}
 .rows li.on{opacity:1}
 .rows i{width:10px;height:10px;border-radius:50%}
-.rows i.irl-dot{background:#c2410c}
-html[data-theme=dark] .rows i.irl-dot{background:#ff8a5c}
+.total .of{font-size:.3em;letter-spacing:-0.03em;color:var(--muted);margin-left:.08em}
+.goal-line{margin-top:20px;font-size:clamp(18px,1.7vw,22px);line-height:1.4;color:var(--text);max-width:420px}
 .rows b{display:block;font-size:clamp(19px,1.8vw,24px);font-weight:500;letter-spacing:-0.02em}
 .rows small{display:block;margin-top:2px;font-family:var(--mono);font-size:13px;color:var(--muted)}
 .rows span:last-child{font-size:clamp(19px,1.8vw,24px);font-weight:700;font-variant-numeric:tabular-nums}
@@ -174,11 +174,10 @@ html[data-theme=dark] .rows i.irl-dot{background:#ff8a5c}
 .privacy{margin:0 clamp(12px,5vw,64px);background:var(--panel);color:var(--panel-fg);border-radius:clamp(22px,2.2vw,28px);padding:clamp(40px,6vw,88px) clamp(24px,4.4vw,56px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
 .privacy h2{font-size:clamp(38px,5.6vw,72px)}
 .privacy p{font-family:var(--mono);font-size:clamp(14px,1.4vw,16px);line-height:1.6;color:var(--panel-text)}
-.end{padding:clamp(96px,12vw,160px) var(--pad) clamp(32px,5vw,64px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
+.end{padding:0 var(--pad) clamp(32px,5vw,64px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
 footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding-top:clamp(56px,7vw,96px);font-family:var(--mono);font-size:13px;color:var(--muted)}
 #veil{position:fixed;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;z-index:50;transform:scale(0);opacity:0}
-/* En el celu el botón grande de descarga ya está a la vista: la píldora de arriba sobra. */
-@media (max-width:480px){.pill{display:none}}
+@media (max-width:480px){.lang{gap:14px}.nav{gap:14px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -188,7 +187,7 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 
 <header>
 <button class="logo js-theme" aria-label="Switch color mode" data-i18n-label="toggle">off<span class="js-dot dot">.</span></button>
-<div class="nav"><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span><a class="pill" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk" data-i18n="pillSmall">Download APK</a></div>
+<div class="nav"><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span><a class="pill" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk" data-i18n="download">Download</a></div>
 </header>
 
 <main>
@@ -196,22 +195,20 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 <section class="hero" id="download">
 <h1 data-i18n="h1">Life happens<br>off<span class="dot">.</span></h1>
 <div class="hero-row">
-<p class="lead" data-i18n="lead">Put your phone down. Score points.</p>
-<div class="cta"><a class="btn" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><span data-i18n="download">Download</span> <span class="mono">APK</span></a></div>
+<p class="lead" data-i18n="lead">Put your phone down, score points and get together with your people.</p>
+<span class="note" data-i18n="onlyAndroid">Android 9+. Android only, for now.</span>
 </div>
 </section>
 
 <section class="score">
-<div class="eyebrow" data-i18n="howScore">HOW YOU SCORE</div>
+<div class="eyebrow" data-i18n="oneDay">ONE DAY</div>
 <div class="score-board">
-<div><div class="total js-total">0</div><span class="total-label" data-i18n="totalLabel">points today</span></div>
+<div><div class="total"><span class="js-total">0</span><span class="of">/10</span></div><span class="total-label" data-i18n="totalLabel">points today</span>
+<p class="goal-line" data-i18n="goalLine">One goal a day. Meet it and your streak grows.</p></div>
 <ul class="rows">
-<li data-v="7"><i style="background:#ff5a36"></i><span><b data-i18n="p1">Screen-off time</b><small data-i18n="d1">3 h 30 min</small></span><span>+7</span></li>
-<li data-v="4"><i style="background:#4f9ad6"></i><span><b data-i18n="p2">Steps</b><small data-i18n="d2">6,400 with your phone locked</small></span><span>+4</span></li>
-<li data-v="3"><i style="background:#8e7bd6"></i><span><b data-i18n="p3">Exercise</b><small data-i18n="d3">45 min</small></span><span>+3</span></li>
-<li data-v="2"><i style="background:#d9719a"></i><span><b data-i18n="p5">Fewer unlocks</b><small data-i18n="d5">below your average</small></span><span>+2</span></li>
-<li data-v="6"><i class="irl-dot"></i><span><b>IRL</b><small data-i18n="d6">2 h with friends, phones locked</small></span><span>+6</span></li>
-<li data-v="-4"><i style="background:#c08a1e"></i><span><b data-i18n="p4">Social media</b><small data-i18n="d4">20 min over your average</small></span><span>−4</span></li>
+<li data-v="5"><i style="background:#ff5a36"></i><span><b data-i18n="p1">Phone locked</b><small data-i18n="d1">2 h 30 min · 2 h straight</small></span><span>+5</span></li>
+<li data-v="3"><i style="background:#3f7fe0"></i><span><b data-i18n="p2">Movement</b><small data-i18n="d2">6,400 steps with your phone locked</small></span><span>+3</span></li>
+<li data-v="0"><i style="background:#c28a1e"></i><span><b data-i18n="p4">Social media</b><small data-i18n="d4">24 min left</small></span><span>0</span></li>
 </ul>
 </div>
 </section>
@@ -233,7 +230,7 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 <div class="c-top"><b class="wm">off<span>.</span></b><span data-i18n="cRange">OCT 19–25</span></div>
 <p class="c-kicker" data-i18n="cMyWeek">My week off</p>
 <div class="c-big">29<span>h</span></div>
-<p class="c-sub" data-i18n="cFaceDown">with my phone face down</p>
+<p class="c-sub" data-i18n="cFaceDown">with my phone locked</p>
 <div class="c-bars"><i class="met" style="height:100%"></i><i class="met" style="height:87%"></i><i class="met" style="height:93%"></i><i class="met" style="height:77%"></i><i class="met" style="height:83%"></i><i class="" style="height:50%"></i><i class="met" style="height:90%"></i></div>
 <div class="c-letters"><span data-i18n="wd0">M</span><span data-i18n="wd1">T</span><span data-i18n="wd2">W</span><span data-i18n="wd3">T</span><span data-i18n="wd4">F</span><span data-i18n="wd5">S</span><span data-i18n="wd6">S</span></div>
 <dl class="c-stats"><div><dt>113</dt><dd data-i18n="pc1">points</dd></div><div><dt>14</dt><dd data-i18n="pc2">day streak</dd></div><div><dt>1 h</dt><dd data-i18n="pc3">of exercise</dd></div><div><dt data-i18n="pc4n">10,491</dt><dd data-i18n="pc4">steps</dd></div></dl>
@@ -290,18 +287,18 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 <div class="irl-text">
 <div class="eyebrow">IRL</div>
 <h2 data-i18n="pays">Social, actually social<span class="dot">.</span></h2>
-<p data-i18n="irlIntro">Meet up in real life and compete with your points. Make the podium and score even more.</p>
+<p data-i18n="irlIntro">Get together, put the phones away, and whoever holds out wins.</p>
 </div>
 <div class="board js-irl">
-<div class="caption"><span class="eyebrow"><span class="js-stepno">01 / 04</span> <span class="js-clock"></span></span><p class="js-caption">Get together and lock your phones.</p></div>
+<div class="caption"><span class="eyebrow"><span class="js-stepno">01 / 03</span> <span class="js-clock"></span></span><p class="js-caption">Get together and lock your phones.</p></div>
 <ul class="rows irl-rows">
-<li data-share="4"><i></i><span><b data-i18n="you">You</b><small class="js-status"></small></span><span></span></li>
+<li data-share="4"><i></i><span><b>Martín</b><small class="js-status"></small></span><span></span></li>
 <li data-share="4" data-unlocks="1"><i></i><span><b>Juli</b><small class="js-status"></small></span><span></span></li>
 <li data-share="4" data-unlocks="2"><i></i><span><b>Tomi</b><small class="js-status"></small></span><span></span></li>
 <li data-share="3" data-late><i></i><span><b>Caro</b><small class="js-status"></small></span><span></span></li>
 </ul>
 <div class="pot js-pot"><span data-i18n="potLabel">Pot</span> <b class="js-pot-n">0</b></div>
-<div class="steps-nav"><button class="js-prev" aria-label="Previous step" data-i18n-label="prev">←</button><span class="js-dots"><button aria-label="1"></button><button aria-label="2"></button><button aria-label="3"></button><button aria-label="4"></button></span><button class="js-next" aria-label="Next step" data-i18n-label="next">→</button></div>
+<div class="steps-nav"><button class="js-prev" aria-label="Previous step" data-i18n-label="prev">←</button><span class="js-dots"><button aria-label="1"></button><button aria-label="2"></button><button aria-label="3"></button></span><button class="js-next" aria-label="Next step" data-i18n-label="next">→</button></div>
 </div>
 </section>
 
@@ -311,9 +308,7 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 </section>
 
 <section class="end">
-<a class="btn" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><span data-i18n="download">Download</span> <span class="mono">APK</span></a>
-<span class="note" data-i18n="onlyAndroid">Android 9+. Android only, for now.</span>
-<footer><span>off. · 2026 · <a href="privacy" data-i18n="privacy">Privacy</a> · <a href="https://github.com/martin-izq/off-app">GitHub</a></span><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span></footer>
+<footer><span>off. · 2026 · Android 9+ · <a href="privacy" data-i18n="privacy">Privacy</a> · <a href="https://github.com/martin-izq/off-app">GitHub</a></span><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span></footer>
 </section>
 </main>
 </div>
@@ -322,19 +317,18 @@ footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:
 // El español; el inglés es el texto del HTML.
 var ES = {
   toggle: 'Cambiar de modo',
-  pillSmall: 'Descargar APK', download: 'Descargar',
+  download: 'Descargar',
   h1: 'La vida pasa<br>off<span class="dot">.</span>',
-  lead: 'Soltá el celu. Sumá puntos.',
-  howScore: 'CÓMO SUMÁS', totalLabel: 'puntos hoy',
-  p1: 'Pantalla apagada', d1: '3 h 30 min', p2: 'Pasos', d2: '6.400 con el celu bloqueado', p3: 'Ejercicio', d3: '45 min',
-  p5: 'Menos desbloqueos', d5: 'por debajo de tu promedio', d6: '2 h con amigos, celus bloqueados', p4: 'Redes sociales', d4: '20 min más que tu promedio',
+  lead: 'Soltá el celu, sumá puntos y juntate con tu gente.',
+  oneDay: 'UN DÍA', totalLabel: 'puntos hoy', goalLine: 'Una meta por día. Cumplila y tu racha crece.',
+  p1: 'Celu bloqueado', d1: '2 h 30 min · 2 h seguidas', p2: 'Movimiento', d2: '6.400 pasos con el celu bloqueado', p4: 'Redes', d4: 'te quedan 24 min',
   pays: 'Social, social de verdad<span class="dot">.</span>',
-  irlIntro: 'Juntate en la vida real y competí con tus puntos. Subite al podio y sumá todavía más.',
-  you: 'Vos', potLabel: 'Pozo',
+  irlIntro: 'Se juntan, dejan los celus y gana el que aguanta.',
+  potLabel: 'Pozo',
   yourWeek: 'TU SEMANA', streakLabel: 'días de racha', goalMet: 'meta cumplida', freePass: 'comodín, uno por semana',
   wd0: 'L', wd1: 'M', wd2: 'M', wd3: 'J', wd4: 'V', wd5: 'S', wd6: 'D',
   shareWeek: 'COMPARTÍ TU SEMANA', kNum: 'Número', kTicket: 'Ticket', kOff: 'Apagado', kPoster: 'Póster',
-  cRange: '19–25 OCT', cMyWeek: 'Mi semana off', cFaceDown: 'con el celu boca abajo', cCounts: 'Lo que pasa off, cuenta.',
+  cRange: '19–25 OCT', cMyWeek: 'Mi semana off', cFaceDown: 'con el celu bloqueado', cCounts: 'Lo que pasa off, cuenta.',
   cReceipt: 'RESUMEN SEMANAL', cGoal: 'META', dd0: 'LUN', dd1: 'MAR', dd2: 'MIÉ', dd3: 'JUE', dd4: 'VIE', dd5: 'SÁB', dd6: 'DOM',
   tPoints: 'PUNTOS', tStreak: 'RACHA', tStreakV: '14 DÍAS', tExercise: 'EJERCICIO', tSteps: 'PASOS SIN MIRARLO', cThanks: 'GRACIAS POR NO SCROLLEAR',
   cScreenOff: 'ESTA SEMANA, PANTALLA APAGADA', cWon: 'Le gané 29 horas al celu.', cStats: '113 puntos · 14 días de racha · 1 h de ejercicio', cLife: 'La vida pasa off.',
@@ -458,10 +452,9 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
   run();
 })();
 
-// IRL en cuatro pasos, como carrusel: avanza solo y se puede ir y volver con las flechas, los puntos o deslizando.
-// A la derecha de cada uno, lo que suma y resta en la juntada; al final se ordena el podio.
-// Como en la app: cada desbloqueo paga 5 (Juli una vez, Tomi dos) y el pozo se reparte entre todos según lo sumado.
-// Caro llega media hora tarde: suma menos y por eso se lleva menos.
+// IRL en tres pasos, como carrusel: avanza solo y se puede ir y volver con las flechas, los puntos o deslizando.
+// Como en la app: si llegan a 2 h juntos, lo bloqueado vale doble; cada desbloqueo pone 5 en el pozo (Juli una vez,
+// Tomi dos) y el pozo se reparte según lo sumado. Caro llega media hora tarde: suma menos y se lleva menos.
 (function () {
   var board = document.querySelector('.js-irl');
   var rows = [].slice.call(board.querySelectorAll('.irl-rows li'));
@@ -473,10 +466,10 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
   var dots = [].slice.call(board.querySelectorAll('.js-dots button'));
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var CAPTIONS = {
-    en: ['Get together and lock your phones.', 'While nobody touches theirs, everyone scores.', 'Every unlock puts 5 into the pot.', 'The pot is split among everyone: score more, take more.'],
-    es: ['Se juntan y bloquean los celus.', 'Mientras nadie lo toca, todos suman.', 'Cada desbloqueo pone 5 en el pozo.', 'El pozo se reparte entre todos: el que más sumó, más se lleva.']
+    en: ['Get together and lock your phones.', 'Reach 2 h together and it all counts double. Every unlock puts 5 in the pot.', 'You made it. The pot is split: score more, take more.'],
+    es: ['Se juntan y bloquean los celus.', 'Si llegan a 2 h juntos, todo vale doble. Cada desbloqueo pone 5 en el pozo.', 'Lo lograron. El pozo se reparte: el que más sumó, más se lleva.']
   };
-  var BLOCKS = 4, PER_BLOCK = 2, FINE = 5; // 2 h juntos: cada media hora todos suman 2
+  var BLOCKS = 4, PER_BLOCK = 2, FINE = 5, STEPS = 3; // 2 h juntos: cada media hora todos suman 2
   var current = 0, timer, timers = [];
   function es() { return document.documentElement.lang === 'es'; }
   function later(f, ms) { timers.push(setTimeout(f, still ? 0 : ms)); }
@@ -487,13 +480,13 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
   }
   function status(r, en, sp) { r.querySelector('.js-status').textContent = es() ? sp : en; }
   function unlocks(r) { return +(r.dataset.unlocks || 0); }
-  function fines(r) { var f = []; for (var k = 0; k < unlocks(r); k++) f.push('−' + FINE); return f; }
+  function fines(r, n) { var f = []; for (var k = 0; k < (n === undefined ? unlocks(r) : n); k++) f.push('−' + FINE); return f; }
   function times(n) { return es() ? (n === 1 ? '1 vez' : n + ' veces') : (n === 1 ? 'once' : n + ' times'); }
-  function paidStatus(r) { status(r, 'unlocked ' + times(unlocks(r)), 'desbloqueó ' + times(unlocks(r))); }
   function potTo(v) { potN.innerHTML = '<span class="pop">' + v + '</span>'; }
   function late(r) { return 'late' in r.dataset; }
-  function sum(r) { return '+' + (late(r) ? BLOCKS - 1 : BLOCKS) * PER_BLOCK; }
-  // La cuenta de la derecha: «+8», «+8 −5», «+8 +2». El último término entra con un golpe.
+  // Lo bloqueado, ya doblado por llegar a las 2 h.
+  function dbl(r) { return '+' + (late(r) ? BLOCKS - 1 : BLOCKS) * PER_BLOCK * 2; }
+  // La cuenta de la derecha: «+16», «+16 −5», «+16 −5 +4». El último término entra con un golpe.
   function terms(r, list) {
     var cell = r.lastElementChild;
     var html = list.map(function (t, i) { return i === list.length - 1 ? '<span class="pop">' + t + '</span>' : t; }).join(' ');
@@ -502,6 +495,7 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
   }
   function hm(min) { return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
   function setClock(min) { clock.textContent = min === null ? '' : '· ' + hm(min) + (es() ? ' juntos' : ' together'); }
+  function lateNote(r) { return late(r) ? [' · arrived late', ' · llegó más tarde'] : ['', '']; }
   // El podio: ordena por lo sumado y cada fila se desliza a su puesto (FLIP).
   function podium(on) {
     var before = rows.map(function (r) { return r.getBoundingClientRect().top; });
@@ -520,18 +514,17 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
   }
   function render(n) {
     timers.forEach(clearTimeout); timers = [];
-    swap(stepNo, '0' + (n + 1) + ' / 04');
+    swap(stepNo, '0' + (n + 1) + ' / 03');
     swap(caption, CAPTIONS[es() ? 'es' : 'en'][n]);
     dots.forEach(function (d, i) { d.setAttribute('aria-current', i === n); });
-    board.classList.toggle('podium', n === 3);
-    pot.classList.toggle('on', n >= 2);
+    board.classList.toggle('podium', n === 2);
+    pot.classList.toggle('on', n >= 1);
     setClock(n === 0 ? null : n === 1 ? 0 : BLOCKS * 30);
     rows.forEach(function (r) {
       r.classList.add('on');
-      r.classList.toggle('paid', n === 3 && unlocks(r) > 0);
+      r.classList.remove('paid');
       status(r, 'locked', 'bloqueado');
-      terms(r, n === 0 || n === 1 ? [] : [sum(r)]);
-      if (late(r) && n >= 2) status(r, 'arrived late', 'llegó más tarde');
+      terms(r, []);
     });
     podium(false);
     if (n === 0) {
@@ -541,6 +534,7 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
         later(function () { r.classList.add('on'); status(r, 'locked', 'bloqueado'); }, 300 + i * 350);
       });
     } else if (n === 1) {
+      potTo(0);
       rows.filter(late).forEach(function (r) { r.classList.remove('on'); status(r, 'not here yet', 'todavía no llegó'); });
       for (var b = 1; b <= BLOCKS; b++) (function (b) {
         later(function () {
@@ -553,27 +547,35 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
           });
         }, b * 750);
       })(b);
-    } else if (n === 2) {
-      // Desbloquean de a uno: cada vez, −5 en su cuenta y +5 en el pozo.
-      potTo(0);
+      // A las 2 h: todo vale doble.
+      later(function () {
+        rows.forEach(function (r) {
+          terms(r, [dbl(r)]);
+          var l = lateNote(r);
+          status(r, 'counts double' + l[0], 'vale doble' + l[1]);
+        });
+      }, BLOCKS * 750 + 700);
+      // Después, los desbloqueos de a uno: −5 en su cuenta y +5 en el pozo.
       var pot5 = 0, k = 0;
       rows.forEach(function (r) {
         for (var u = 1; u <= unlocks(r); u++) (function (u) {
           later(function () {
-            terms(r, [sum(r)].concat(fines(r).slice(0, u)));
+            terms(r, [dbl(r)].concat(fines(r, u)));
             status(r, 'unlocked ' + times(u), 'desbloqueó ' + times(u));
             r.classList.add('paid');
             potTo(pot5 += FINE);
-          }, 600 + k++ * 800);
+          }, BLOCKS * 750 + 1900 + k++ * 800);
         })(u);
       });
     } else {
-      var total = rows.reduce(function (a, r) { return a + unlocks(r) * FINE; }, 0);
-      potTo(total);
-      rows.forEach(function (r) { terms(r, [sum(r)].concat(fines(r))); if (unlocks(r)) paidStatus(r); });
+      potTo(rows.reduce(function (a, r) { return a + unlocks(r) * FINE; }, 0));
+      rows.forEach(function (r) {
+        terms(r, [dbl(r)].concat(fines(r)));
+        if (unlocks(r)) status(r, 'unlocked ' + times(unlocks(r)), 'desbloqueó ' + times(unlocks(r)));
+      });
       later(function () {
         rows.forEach(function (r) {
-          terms(r, [sum(r)].concat(fines(r), '+' + r.dataset.share));
+          terms(r, [dbl(r)].concat(fines(r), '+' + r.dataset.share));
           var u = unlocks(r);
           status(r, (u ? 'unlocked ' + times(u) + ' · ' : '') + '+' + r.dataset.share + ' from the pot',
             (u ? 'desbloqueó ' + times(u) + ' · ' : '') + '+' + r.dataset.share + ' del pozo');
@@ -583,9 +585,9 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
     }
     current = n;
     clearTimeout(timer);
-    if (!still) timer = setTimeout(function () { render((current + 1) % 4); }, [3200, 4600, 4200, 6000][n]);
+    if (!still) timer = setTimeout(function () { render((current + 1) % STEPS); }, [3200, 8400, 6500][n]);
   }
-  function go(d) { render((current + d + 4) % 4); }
+  function go(d) { render((current + d + STEPS) % STEPS); }
   board.querySelector('.js-prev').addEventListener('click', function () { go(-1); });
   board.querySelector('.js-next').addEventListener('click', function () { go(1); });
   dots.forEach(function (d, i) { d.addEventListener('click', function () { render(i); }); });
@@ -595,7 +597,7 @@ setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0
     if (x0 !== null && Math.abs(e.clientX - x0) > 40) go(e.clientX < x0 ? 1 : -1);
     x0 = null;
   });
-  render(still ? 3 : 0);
+  render(still ? 2 : 0);
 })();
 
 // Compartí tu semana: las cuatro tarjetas pasan solas; tocar un nombre muestra esa.
