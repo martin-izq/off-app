@@ -12,13 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,20 +104,15 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
     val sleeping = LocalTime.now().hour < WAKE_HOUR
     // Dos tarjetas que pasan solas cada 3 s y se deslizan: hoy contra la meta, y los puntos de siempre con el nivel.
     val pager = rememberPagerState { 2 }
-    val scope = rememberCoroutineScope()
-    // Pasan solas hasta que tocás la píldora o deslizás: desde ahí manda quien mira.
-    var manual by remember { mutableStateOf(false) }
-    val dragged by pager.interactionSource.collectIsDraggedAsState()
-    if (dragged) manual = true
-    LaunchedEffect(pager.currentPage, pager.isScrollInProgress, manual) {
-        if (manual || pager.isScrollInProgress) return@LaunchedEffect
+    LaunchedEffect(pager.currentPage, pager.isScrollInProgress) {
+        if (pager.isScrollInProgress) return@LaunchedEffect
         delay(3_000)
         pager.animateScrollToPage((pager.currentPage + 1) % 2)
     }
     @Composable
-    fun Head(label: String, pill: String, other: Int) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    fun Head(label: String, pill: String, sheet: Sheet) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Muted, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
-        Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { manual = true; scope.launch { pager.animateScrollToPage(other) } }, contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { open(sheet) }, contentAlignment = Alignment.Center) {
             Text(pill, color = Sand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(CircleShape).background(Track.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 7.dp))
         }
@@ -131,7 +120,7 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
     HorizontalPager(pager, Modifier.fillMaxWidth(), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
     if (page == 1) Column(Modifier.fillMaxWidth().clickable(onClickLabel = t("Ver nivel", "See level")) { open(Sheet.Level) }) {
         Head((s.nickname?.let { t("$it, tenés", "$it, you have") } ?: t("Tenés", "You have")),
-            t("Hoy ${d.toGoal.coerceAtLeast(0)}/${d.goal}", "Today ${d.toGoal.coerceAtLeast(0)}/${d.goal}"), 0)
+            t("Hoy ${d.toGoal.coerceAtLeast(0)}/${d.goal}", "Today ${d.toGoal.coerceAtLeast(0)}/${d.goal}"), Sheet.Goal)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(thousands(s.totalPoints), color = Sand, fontSize = if (s.totalPoints >= 10_000) 88.sp else 112.sp, lineHeight = 104.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-5.6).sp, modifier = Modifier.alignByBaseline())
@@ -150,7 +139,7 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
             d.met -> t("Meta cumplida", "Goal met")
             firstDay -> t("Tu primer día", "Your first day")
             else -> s.nickname?.let { t("Hola, $it", "Hi, $it") } ?: t("Hola", "Hi")
-        }, t("Nivel ${s.level} · ${thousands(s.totalPoints)} pts", "Level ${s.level} · ${thousands(s.totalPoints)} pts"), 1)
+        }, t("Nivel ${s.level} · ${thousands(s.totalPoints)} pts", "Level ${s.level} · ${thousands(s.totalPoints)} pts"), Sheet.Level)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(points(shown).removePrefix("+"), color = Sand, fontSize = 112.sp, lineHeight = 104.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-5.6).sp, modifier = Modifier.alignByBaseline())
