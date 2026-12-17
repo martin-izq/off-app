@@ -768,7 +768,7 @@ private fun Juntada(
             PrimaryButton(t("Escanear el código final", "Scan the final code"), onClick = onScanFinal)
             TextAction(t("Mostrar mi código de nuevo", "Show my code again"), onFinish)
         } else {
-            Text(t("Dejá el celu boca abajo.", "Put your phone face down."), color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center,
+            Text(t("Bloqueá el celu y disfrutá la juntada.", "Lock your phone and enjoy the hangout."), color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
             HoldButton(t("Mantené apretado para cerrar", "Hold to close"), onFinish)
             if (near) Text(t("Cuando la cierren, el resultado le llega a cada uno.", "When it's closed, the result reaches everyone."),
