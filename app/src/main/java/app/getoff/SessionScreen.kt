@@ -63,6 +63,9 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Avisa a Home que hay una pantalla negra a la vista, para esconder las pestañas. */
+internal val LocalNight = androidx.compose.runtime.compositionLocalOf<(Boolean) -> Unit> { {} }
+
 /** Cuánto hay que apretar para cortar algo que está en curso. */
 private const val HOLD_MS = 1_500
 
@@ -75,6 +78,11 @@ internal fun Night(content: @Composable () -> Unit) {
     val light = LocalPalette.current != DarkPalette
     val view = LocalView.current
     val window = (LocalContext.current as? Activity)?.window
+    val night = LocalNight.current
+    DisposableEffect(Unit) {
+        night(true)
+        onDispose { night(false) }
+    }
     DisposableEffect(light) {
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
         fun set(light: Boolean) { bars?.isAppearanceLightStatusBars = light; bars?.isAppearanceLightNavigationBars = light }

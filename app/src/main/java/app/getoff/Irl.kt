@@ -60,6 +60,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -436,7 +440,7 @@ internal fun Ronda(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
                 encode(Mine(st.nonce, st.me)), notice, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) }) {
                 PrimaryButton(t("Paso 2: escanear el código final", "Step 2: scan the final code")) { launchScan() }
             }
-            is Step.Done -> RondaDone(st, s.myId, group?.name ?: "IRL", onOk = { go(Step.Home) }, onRetry = { go(Step.Home) })
+            is Step.Done -> RondaDone(st, s.myId, group?.name ?: "IRL", open, onOk = { go(Step.Home) }, onRetry = { go(Step.Home) })
         }
         if (role is NearRole.Seek && link != null && (link.failed != null || group?.arrived == null)) {
             val why = link.failed
@@ -693,12 +697,12 @@ private fun Arrived(g: GroupView, at: Long, notice: String?, near: Boolean, onBa
     TextAction(if (near) t("¿No conecta? Usar QR", "Not connecting? Use QR") else t("Escanear el código", "Scan the code"), onScan)
 }
 
-/** Juntada en curso: el tiempo juntos, mis bloqueos y cómo se termina según quién la arrancó. */
+/** Juntada en curso, en modo mesa: el tiempo juntos, la meta del grupo y cómo se cierra. */
 @Composable
 private fun Juntada(
     g: GroupView, j: Juntada, notice: String?, near: Boolean, inside: String?, onBack: () -> Unit, onCancel: () -> Unit, onFinish: () -> Unit,
     onShowCode: () -> Unit, onScanFinal: () -> Unit,
-) {
+) = Night {
     val ctx = LocalContext.current
     val from = j.from
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -711,112 +715,142 @@ private fun Juntada(
         }
     }
     val min = ((now - from) / 60_000).toInt().coerceAtLeast(0)
-    val segs = lockSegments(locks).ifEmpty { listOf(0f) }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(t("‹ ${g.name} · juntada", "‹ ${g.name} · hangout"), color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onBack).padding(vertical = 12.dp))
-        TextLink(t("Cancelar", "Cancel"), onCancel)
-    }
-    Text(if (j.mine) t("La arrancaste vos a las ${from.clock()}", "You started it at ${from.clock()}") else t("La arrancó ${hostName(j.host)} a las ${from.clock()}", "${hostName(j.host)} started it at ${from.clock()}"),
-        color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-    if (j.since > from) Text(t("Llegaste a las ${j.since.clock()}: contás desde ahí.", "You got here at ${j.since.clock()}: you count from then."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-    inside?.let { InfoBox(it) }
-    Text(t("Llevan juntos", "Together for"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 16.dp))
-    Text("${min / 60}:${"%02d".format(min % 60)}", color = Sand, fontSize = 96.sp, lineHeight = 96.sp, fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-4).sp)
-    Text(t("Tus bloques de 30 min", "Your 30 min blocks"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-    segs.chunked(4).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (0 until 4).forEach { i ->
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (i < row.size) Line else Color.Transparent)) {
-                    row.getOrNull(i)?.takeIf { it > 0f }?.let {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(it).background(if (it >= 1f) Accent else MossLight))
-                    }
+    // Con este celu solo se sabe lo propio: la meta avanza con lo que estuve bloqueado. Al cerrar se cruza con los demás.
+    val lockedMin = (locks.sumOf { it.last - it.first } / 60_000).toInt()
+    val goalMin = (GROUP_GOAL_MS / 60_000).toInt()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = t("Volver al grupo", "Back to the group"), onClick = onBack),
+                verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(LineIcons.BACK, Muted, "", 18.dp)
+                Text(g.name, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
+            }
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
+            Text(t("En curso", "In progress"), color = Sand, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(t("Juntos sin celu", "Together, phones down"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 32.dp))
+        Text("${min / 60}:${"%02d".format(min % 60)}", color = Sand, fontSize = 128.sp, lineHeight = 132.sp, fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-6).sp, maxLines = 1)
+        Text(if (j.mine) t("La arrancaste vos a las ${from.clock()}", "You started it at ${from.clock()}")
+            else t("La arrancó ${hostName(j.host)} a las ${from.clock()}", "${hostName(j.host)} started it at ${from.clock()}"),
+            color = Muted, fontSize = 14.sp)
+        if (j.since > from) Text(t("Llegaste a las ${j.since.clock()}: contás desde ahí.", "You got here at ${j.since.clock()}: you count from then."), color = Muted, fontSize = 14.sp)
+        Row(Modifier.padding(top = 32.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Meta del grupo: 2 h", "Group goal: 2 h"), color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(if (lockedMin >= goalMin) t("llegaste", "you're there") else t("faltan ${duration(goalMin - lockedMin)}", "${duration(goalMin - lockedMin)} to go"), color = Muted, fontSize = 15.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(goalMin / 30) { i ->
+                Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(Track)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth((lockedMin / 30f - i).coerceIn(0f, 1f)).background(Accent))
                 }
             }
         }
+        Text(t("Avanza con tu celu bloqueado. Al cerrar se ve si aguantaron todos.", "It moves while your phone is locked. When you close, you'll see if everyone held out."),
+            color = Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
+        // Si estoy mirando esto, desbloqueé: cada vez que lo agarré después de haberlo dejado paga.
+        if (locks.isNotEmpty()) Text(if (locks.size == 1) t("Lo agarraste 1 vez. Cada vez pone $UNLOCK_FINE en el pozo.", "You picked it up once. Each time puts $UNLOCK_FINE into the pot.")
+            else t("Lo agarraste ${locks.size} veces. Cada vez pone $UNLOCK_FINE en el pozo.", "You picked it up ${locks.size} times. Each time puts $UNLOCK_FINE into the pot."),
+            color = Accent, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 20.dp))
+        inside?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp)) }
+        notice?.let { Notice(it) }
+        Spacer(Modifier.height(48.dp))
+        // Ya le mostré mi código al anfitrión: solo falta su código final.
+        if (g.pending?.mine?.nonce == j.nonce) {
+            PrimaryButton(t("Escanear el código final", "Scan the final code"), onClick = onScanFinal)
+            TextAction(t("Mostrar mi código de nuevo", "Show my code again"), onFinish)
+        } else {
+            Text(t("Dejá el celu boca abajo.", "Put your phone face down."), color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+            HoldButton(t("Mantené apretado para cerrar", "Hold to close"), onFinish)
+            if (near) Text(t("Cuando la cierren, el resultado le llega a cada uno.", "When it's closed, the result reaches everyone."),
+                color = Faint, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            if (j.mine) TextAction(t("Mostrar el código para que se sume alguien", "Show the code so someone can join"), onShowCode)
+        }
+        TextAction(t("Cancelar la juntada", "Cancel the hangout"), onCancel)
+        Spacer(Modifier.height(12.dp))
     }
-    val full = segs.count { it >= 1f }
-    Text(t("$full ${if (full == 1) "completo" else "completos"} · si todos aguantaron, valen doble", "$full complete · if everyone held out, they count double"), color = Muted, fontSize = 13.sp,
-        modifier = Modifier.padding(top = 2.dp))
-    // Si estoy mirando esto, desbloqueé: si antes había bloqueado durante la juntada, ese desbloqueo paga.
-    if (locks.isNotEmpty()) Notice(t("Abriste el celu: cada desbloqueo pone $UNLOCK_FINE en el pozo. Se cobra al saldar.", "You opened your phone: every unlock puts $UNLOCK_FINE into the pot. It's charged when you settle."))
-    InfoBox(t("Al repartir se cruzan los bloqueos de todos: ahí se ve si aguantaron y cuántas veces desbloqueó cada uno.", "When you settle, everyone's locked time is compared: that shows who held out and how many times each one unlocked."))
-    notice?.let { Notice(it) }
-    // Ya le mostré mi código al anfitrión: solo falta su código final.
-    val shown = g.pending?.mine?.nonce == j.nonce
-    Text(t("Para terminar", "To finish"), color = Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 28.dp, bottom = 4.dp))
-    if (near) Text(t("Todos tocan «Terminar y repartir». El resultado llega solo.", "Everyone taps “Finish and settle”. The result shows up on its own."),
-        color = Sand, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp))
-    else listOf(
-        if (j.mine) t("Escaneás el código de cada uno", "You scan everyone's code") else t("Le mostrás tu código a ${hostName(j.host)}", "You show your code to ${hostName(j.host)}"),
-        if (j.mine) t("Todos escanean tu código final", "Everyone scans your final code") else t("Escaneás su código final", "You scan their final code"),
-    ).forEachIndexed { i, text ->
-        val done = shown && i == 0
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(22.dp).clip(CircleShape).background(if (done) Accent else Sand), contentAlignment = Alignment.Center) {
-                Text(if (done) "✓" else "${i + 1}", color = Card, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Text(text, color = if (done) Muted else Sand, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp))
+}
+
+@Composable
+private fun RondaDone(st: Step.Done, me: String, groupName: String, open: (Sheet) -> Unit, onOk: () -> Unit, onRetry: () -> Unit) {
+    val f = st.final
+    val ctx = LocalContext.current
+    if (f == null) {
+        TopBar(t("No se pudo cerrar · $groupName", "Couldn't close · $groupName"))
+        Notice((st.error?.let { "$it " } ?: "") + t("No se perdió nada: tus puntos, el pozo y la juntada siguen guardados en cada celu. " +
+            "Vuelvan a cerrar la juntada y sale el mismo reparto.",
+            "Nothing was lost: your points, the pot and the hangout are still saved on every phone. Close the hangout again and you'll get the same split."))
+        Spacer(Modifier.height(32.dp))
+        PrimaryButton(t("Volver a la juntada", "Back to the hangout"), onClick = onRetry)
+        return
+    }
+    val rows = outcome(f).sortedByDescending { it.delta }
+    val mine = rows.firstOrNull { it.id == me }
+    Text("$groupName · " + f.to.date().label("EEEE d").lowercase(loc), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 20.dp))
+    if (f.from > 0) {
+        val together = (togetherMs(f) / 60_000).toInt()
+        val goal = (GROUP_GOAL_MS / 60_000).toInt()
+        val made = together >= goal
+        Text(buildAnnotatedString {
+            append(if (made) t("Lo lograron", "You made it") else t("Casi", "So close"))
+            withStyle(SpanStyle(color = Accent)) { append(".") }
+        }, color = Sand, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2.5).sp, modifier = Modifier.padding(top = 12.dp))
+        Text(if (made) t("${duration(together)} juntos con todos los celus bloqueados. Llegaron a la meta del grupo.",
+                "${duration(together)} together with every phone locked. You reached the group goal.")
+            else t("${duration(together)} juntos con todos los celus bloqueados. Faltaron ${duration(goal - together)} para la meta del grupo.",
+                "${duration(together)} together with every phone locked. ${duration(goal - together)} short of the group goal."),
+            color = Muted, fontSize = 17.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
+    } else Text(t("Cuenta saldada", "Settled up"), color = Sand, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, modifier = Modifier.padding(top = 12.dp))
+
+    // La figura: no lo tocó y es quien más se llevó. El que más lo agarró: quien más puso por desbloquear.
+    val star = rows.filter { it.fine == 0 }.maxByOrNull { it.delta }?.takeIf { rows.size > 1 }
+    val worst = rows.filter { it.fine > 0 }.maxByOrNull { it.fine }
+    if (star != null || worst != null) Row(Modifier.padding(top = 24.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        star?.let { Award(t("La figura", "The star"), it.name, t("Ni lo tocó", "Didn't touch it"), dark = true) }
+        worst?.let {
+            Award(t("El que más lo agarró", "Picked it up most"), it.name,
+                times(it.fine / UNLOCK_FINE) + " · " + if (it.id == me) t("pusiste ${it.fine}", "you put ${it.fine}") else t("puso ${it.fine}", "put ${it.fine}"), dark = false)
         }
     }
-    Spacer(Modifier.height(24.dp))
-    if (shown) {
-        PrimaryButton(t("Escanear el código final", "Scan the final code"), onClick = onScanFinal)
-        TextAction(t("Mostrar mi código de nuevo", "Show my code again"), onFinish)
-    } else {
-        PrimaryButton(t("Terminar y repartir", "Finish and settle"), onClick = onFinish)
-        if (j.mine) TextAction(t("Mostrar el código para que se sume alguien", "Show the code so someone can join"), onShowCode)
+
+    Text(t("La juntada", "The hangout"), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 28.dp, bottom = 6.dp))
+    rows.forEachIndexed { i, o ->
+        val own = o.id == me
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (own) Card else Color.Transparent).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("${i + 1}", color = Muted, fontSize = 14.sp, modifier = Modifier.width(28.dp))
+            Text(o.name.ifEmpty { "?" }, color = Sand, fontSize = 17.sp, fontWeight = if (own) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(points(o.delta), color = if (o.delta < 0) Muted else Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+    mine?.let {
+        Row(Modifier.padding(top = 8.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { open(Sheet.Meeting(f)) }, verticalAlignment = Alignment.CenterVertically) {
+            Text(t("De dónde sale tu ${points(it.delta)}", "Where your ${points(it.delta)} comes from"), color = Sand, fontSize = 16.sp)
+            LineIcon(LineIcons.NEXT, Sand, "", 16.dp)
+        }
+    }
+    Spacer(Modifier.height(32.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { OutlineButton(t("Compartir", "Share")) { shareCard(ctx, potCard(f, groupName, me)) } }
+        Box(Modifier.weight(1f)) { PrimaryButton(t("Listo", "Done"), onClick = onOk) }
     }
     Spacer(Modifier.height(12.dp))
 }
 
+/** Tarjeta de un premio de la juntada: la figura en tinta, el otro en blanco. */
 @Composable
-private fun RondaDone(st: Step.Done, me: String, groupName: String, onOk: () -> Unit, onRetry: () -> Unit) {
-    val f = st.final
-    val all = f?.let(::outcome).orEmpty()
-    val mine = all.firstOrNull { it.id == me }
-    TopBar(if (f != null) t("Cuenta saldada · $groupName", "Settled up · $groupName") else t("No se pudo saldar", "Couldn't settle"))
-    val pot = f?.members?.sumOf { it.debt }?.plus(all.sumOf { it.fine }) ?: 0
-    Text(if (f == null) t("Sin cambios", "No changes") else if (pot == 0 && (mine?.delta ?: 0) == 0) t("Esta vez", "This time") else t("Te llevás", "You get"),
-        color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
-    val delta = mine?.delta ?: 0
-    BigNumber(signed(delta), t("puntos", "points"), if (delta > 0) Accent else Sand, size = 120)
-    if (f == null) Notice((st.error?.let { "$it " } ?: "") + t("No se perdió nada: tus puntos, el pozo y la juntada siguen guardados en cada celu. " +
-        "Vuelvan a terminar la juntada y sale el mismo reparto.",
-        "Nothing was lost: your points, the pot and the hangout are still saved on every phone. " +
-        "Finish the hangout again and you'll get the same split."))
-    else if (pot == 0) Text(t("Nadie se pasó de redes desde la última vez: no había pozo para repartir.", "Nobody went over on social media since last time: there was no pot to split."), color = Body, fontSize = 14.sp,
-        lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
-    if (f != null && f.from > 0) GroupGoal(togetherMs(f))
-    if (mine != null) {
-        Spacer(Modifier.height(20.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        if (mine.bonus > 0) Source(null, t("Juntada · ${mine.bonus} bloques dobles", "Hangout · ${mine.bonus} double blocks"), "", "+${mine.bonus}")
-        Source(null, t("Tu parte del pozo", "Your share of the pot"), "", if (mine.share > 0) "+${mine.share}" else "0")
-        all.filter { it.fine > 0 }.forEach { Source(null, t("Desbloqueos: ${if (it.id == me) "vos" else it.name} · ${times(it.fine / UNLOCK_FINE)}", "Unlocks: ${if (it.id == me) "you" else it.name} · ${times(it.fine / UNLOCK_FINE)}"), "", "−${it.fine}") }
+private fun RowScope.Award(title: String, name: String, sub: String, dark: Boolean) = Column(
+    Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (dark) Sand else Card).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    val soft = if (dark) Bg.copy(alpha = 0.7f) else Muted
+    Text(title, color = soft, fontSize = 14.sp)
+    Box(Modifier.padding(vertical = 4.dp).size(40.dp).clip(CircleShape).background(if (dark) Accent else Track), contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase().ifEmpty { "?" }, color = if (dark) Color(0xFF121212) else Sand, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
-    Spacer(Modifier.height(40.dp))
-    if (f == null) PrimaryButton(t("Volver a la juntada", "Back to the hangout"), onClick = onRetry) else {
-        PrimaryButton(t("Listo", "Done"), onClick = onOk)
-        val ctx = LocalContext.current
-        TextAction(t("Compartir la juntada", "Share the hangout")) { shareCard(ctx, potCard(f, groupName, me)) }
-    }
-    Spacer(Modifier.height(12.dp))
-}
-
-/** La meta del grupo: si llegaron, cuánto estuvieron; si no, cuánto faltó. */
-@Composable
-private fun GroupGoal(together: Long) = Column(Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
-    val min = (together / 60_000).toInt()
-    val goal = (GROUP_GOAL_MS / 60_000).toInt()
-    Text(if (min >= goal) t("Lo lograron.", "You made it.") else t("Casi. Faltaron ${duration(goal - min)}.", "So close. ${duration(goal - min)} short."),
-        color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Track)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth((min.toFloat() / goal).coerceIn(0f, 1f)).clip(CircleShape).background(Accent))
-    }
-    Text(t("${duration(min)} con todos los celus bloqueados · meta del grupo: 2 h", "${duration(min)} with every phone locked · group goal: 2 h"), color = Muted, fontSize = 14.sp,
-        lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
+    Text(name.ifEmpty { "?" }, color = if (dark) Bg else Sand, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    Text(sub, color = soft, fontSize = 14.sp, lineHeight = 19.sp)
 }
 
 internal fun why(o: Outcome) = buildList {

@@ -208,16 +208,20 @@ internal fun Home(s: Snapshot, startTab: Int, onChanged: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Crossfade(tab, Modifier.weight(1f), animationSpec = tween(200), label = "tab") { t ->
-            when (t) {
-                0 -> Today(s, open, onChanged)
-                1 -> Ronda(s, open, onChanged)
-                else -> History(s, open)
+    // El modo mesa de IRL es negro y sin pestañas: lo que hay que hacer es dejar el celu.
+    var night by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().then(if (night) Modifier.background(Color(0xFF0B0B0B)) else Modifier).safeDrawingPadding()) {
+        CompositionLocalProvider(LocalNight provides { night = it }) {
+            Crossfade(tab, Modifier.weight(1f), animationSpec = tween(200), label = "tab") { t ->
+                when (t) {
+                    0 -> Today(s, open, onChanged)
+                    1 -> Ronda(s, open, onChanged)
+                    else -> History(s, open)
+                }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        Row(Modifier.fillMaxWidth().height(68.dp)) {
+        if (!night) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+        if (!night) Row(Modifier.fillMaxWidth().height(68.dp)) {
             listOf(LineIcons.TODAY to t("Hoy", "Today"), LineIcons.RONDA to "IRL", LineIcons.HISTORY to t("Historial", "History")).forEachIndexed { i, (icon, label) ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight().selectable(selected = tab == i, role = Role.Tab) { tab = i },
