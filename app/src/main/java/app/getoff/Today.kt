@@ -9,6 +9,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,14 +60,6 @@ internal fun Today(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Wordmark()
             Spacer(Modifier.weight(1f))
-            Box(Modifier.heightIn(min = 44.dp).clickable(onClickLabel = t("Ver nivel", "See level"), role = Role.Button) { open(Sheet.Level) },
-                contentAlignment = Alignment.Center) {
-                Text(buildAnnotatedString {
-                    append(t("Nivel ${s.level}", "Level ${s.level}"))
-                    withStyle(SpanStyle(color = Muted, fontWeight = FontWeight.Medium)) { append(" · ${thousands(s.totalPoints)} pts") }
-                }, color = Sand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape).background(Track.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 7.dp))
-            }
             Box(
                 Modifier.size(44.dp).offset(x = 10.dp).clip(CircleShape).clickable(role = Role.Button) { open(Sheet.Settings) },
                 contentAlignment = Alignment.Center,
@@ -106,14 +104,47 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
     val firstDay = s.days.none { it.date.isBefore(d.date) }
     val missing = d.goal - d.toGoal
     val sleeping = LocalTime.now().hour < WAKE_HOUR
-    Text(d.date.label("EEEE d") + " · " + when {
-        d.met -> t("Meta cumplida", "Goal met")
-        firstDay -> t("Tu primer día", "Your first day")
-        else -> s.nickname?.let { t("Hola, $it", "Hi, $it") } ?: t("Hola", "Hi")
-    }, color = Muted, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 20.dp))
+    // Dos tarjetas que pasan solas cada 3 s y se deslizan: hoy contra la meta, y los puntos de siempre con el nivel.
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager.currentPage, pager.isScrollInProgress) {
+        if (pager.isScrollInProgress) return@LaunchedEffect
+        delay(3_000)
+        pager.animateScrollToPage((pager.currentPage + 1) % 2)
+    }
+    @Composable
+    fun Head(label: String, pill: String, other: Int) = Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { scope.launch { pager.animateScrollToPage(other) } }, contentAlignment = Alignment.Center) {
+            Text(pill, color = Sand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(CircleShape).background(Track.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 7.dp))
+        }
+    }
+    HorizontalPager(pager, Modifier.fillMaxWidth(), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+    if (page == 1) Column(Modifier.fillMaxWidth().clickable(onClickLabel = t("Ver nivel", "See level")) { open(Sheet.Level) }) {
+        Head((s.nickname?.let { t("$it, tenés", "$it, you have") } ?: t("Tenés", "You have")),
+            t("Hoy ${d.toGoal.coerceAtLeast(0)}/${d.goal}", "Today ${d.toGoal.coerceAtLeast(0)}/${d.goal}"), 0)
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(thousands(s.totalPoints), color = Sand, fontSize = if (s.totalPoints >= 10_000) 88.sp else 112.sp, lineHeight = 104.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = (-5.6).sp, modifier = Modifier.alignByBaseline())
+            Text(t("puntos", "points"), color = Muted, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+            Text(t("Nivel ${s.level}", "Level ${s.level}"), color = Sand, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (s.toNextLevel > 0) Text(t("${thousands(s.toNextLevel)} para el nivel ${s.level + 1}", "${thousands(s.toNextLevel)} to level ${s.level + 1}"), color = Muted, fontSize = 14.sp)
+        }
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(Track)) {
+            Box(Modifier.fillMaxWidth(s.levelProgress).fillMaxHeight().clip(CircleShape).background(Accent))
+        }
+    } else
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = t("Ver o cambiar la meta", "See or change the goal")) { open(Sheet.Goal) }) {
+        Head(d.date.label("EEEE d") + " · " + when {
+            d.met -> t("Meta cumplida", "Goal met")
+            firstDay -> t("Tu primer día", "Your first day")
+            else -> s.nickname?.let { t("Hola, $it", "Hi, $it") } ?: t("Hola", "Hi")
+        }, t("Nivel ${s.level} · ${thousands(s.totalPoints)} pts", "Level ${s.level} · ${thousands(s.totalPoints)} pts"), 1)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(points(shown).removePrefix("+"), color = if (d.met) Accent else Sand, fontSize = 112.sp, lineHeight = 104.sp,
+            Text(points(shown).removePrefix("+"), color = Sand, fontSize = 112.sp, lineHeight = 104.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-5.6).sp, modifier = Modifier.alignByBaseline())
             Text("/${d.goal}", color = Muted, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, modifier = Modifier.alignByBaseline())
         }
@@ -134,6 +165,11 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
                 }
             }
         }, color = Sand, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 14.dp))
+    }
+    }
+    // Dónde estás: dos puntitos.
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        repeat(2) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (it == pager.currentPage) Sand else Track)) }
     }
     val askNotifs = askNotifications()
     if (d.met) {

@@ -130,12 +130,13 @@ private fun weekday(d: DayOfWeek, plural: Boolean): String {
 
 private fun slides(w: Wrapped): List<Slide> = buildList {
     val since = w.since.label(t("d 'de' MMMM", "MMMM d"))
-    add(Slide(Dark, Paper, "off. ${w.year}", t("Tu ${w.year} off.", "Your ${w.year} off."),
+    add(Slide(Dark, Paper, t("Tu año en off.", "Your year in off."), t("Tu ${w.year} off.", "Your ${w.year} off."),
         t("Desde el $since. Mirá lo que hiciste.", "Since $since. Here's what you did.")))
     add(Slide(Accent, Ink, t("Con el celu bloqueado", "With your phone locked"), hoursText(w.lockedMin),
         (w.lockedMin / (24 * 60)).let { d -> if (d >= 1) t(if (d == 1) "Es un día entero." else "Son $d días enteros.", if (d == 1) "That's a whole day." else "That's $d whole days.")
             else t("Tiempo tuyo, no de la pantalla.", "Your time, not the screen's.") }))
-    w.bestDay?.let { d ->
+    // Con un solo día, el mejor día es el total: no se repite.
+    w.bestDay?.takeIf { it.blocks * 30 < w.lockedMin }?.let { d ->
         add(Slide(Dark, Paper, t("Tu mejor día", "Your best day"), hoursText(d.blocks * 30),
             t("El ${d.date.label("EEEE d 'de' MMMM").lowercase(loc)}.", "${d.date.label("EEEE, MMMM d")}.")))
     }
@@ -189,7 +190,7 @@ internal fun Stories(w: Wrapped, onShare: () -> Unit, onClose: () -> Unit) = Nig
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OffMark(20.sp, fg)
+                OffMark(20.sp, fg, dot = if (bg == Accent) fg else Accent)
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
                     LineIcon(LineIcons.CLOSE, fg, t("Cerrar", "Close"), 22.dp)

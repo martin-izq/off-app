@@ -189,7 +189,7 @@ internal fun Wordmark(modifier: Modifier = Modifier) {
 
 /** «off.» con el punto redondo, en acento: el punto de Geist es cuadrado. `onDot`: dónde quedó el punto, en la raíz. */
 @Composable
-internal fun OffMark(size: androidx.compose.ui.unit.TextUnit, ink: Color, modifier: Modifier = Modifier, onDot: (Offset) -> Unit = {}) {
+internal fun OffMark(size: androidx.compose.ui.unit.TextUnit, ink: Color, modifier: Modifier = Modifier, dot: Color = Accent, onDot: (Offset) -> Unit = {}) {
     var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     val r = size * 0.1f
     fun center(l: androidx.compose.ui.text.TextLayoutResult, px: Float) = Offset(l.getLineRight(0) + px * 1.3f, l.firstBaseline - px)
@@ -199,7 +199,7 @@ internal fun OffMark(size: androidx.compose.ui.unit.TextUnit, ink: Color, modifi
             .drawWithContent {
                 drawContent()
                 val px = r.toPx()
-                layout?.let { drawCircle(Accent, px, center(it, px)) }
+                layout?.let { drawCircle(dot, px, center(it, px)) }
             }
             .onGloballyPositioned { c -> layout?.let { l -> onDot(c.positionInRoot() + Offset(l.getLineRight(0), l.firstBaseline)) } }
             .padding(end = with(androidx.compose.ui.platform.LocalDensity.current) { (r * 2.6f).toDp() }))
