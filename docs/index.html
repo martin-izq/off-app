@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>off. — Life happens off.</title>
-<meta name="description" content="Put your phone down, score points and get together with your people.">
+<meta name="claude:search" content="Landing de off., app Android para soltar el celu y sumar puntos: barra superior fija, portada con la pantalla Hoy, cómo funciona en tres pasos, juntadas IRL explicadas en tres pasos con la pantalla del modo mesa, cierre naranja estilo póster y preguntas frecuentes.">
+<meta name="description" content="Put your phone down, score points. A free Android app that counts the time your phone stays locked and makes hangouts with friends phone-free. No account, no internet permission.">
 <meta property="og:title" content="off. — Life happens off.">
-<meta property="og:description" content="Put your phone down, score points and get together with your people.">
+<meta property="og:description" content="Put your phone down, score points. Free for Android.">
 <meta property="og:image" content="https://martin-izq.github.io/off-app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F4F4F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0E0E" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   // Antes de pintar: el modo elegido a mano (tocando «off.») o el del sistema.
   (function () {
@@ -22,326 +24,328 @@
   })();
 </script>
 <style>
-/* Un solo diseño; el modo oscuro solo cambia los colores. */
-:root{--bg:#f4f3ef;--fg:#0e0e0e;--text:#2e2d2a;--muted:#6b6964;--line:#0e0e0e;--paper:#fff;--panel:#0e0e0e;--panel-fg:#f3f2ee;--panel-text:#b5b2ab;--accent:#ff5533;
-  --pad:clamp(20px,5vw,64px);--mono:'JetBrains Mono',monospace}
-html[data-theme=dark]{--bg:#0e0e0e;--fg:#f3f2ee;--text:#b5b2ab;--muted:#8a8780;--line:#3a3936;--paper:#1a1a19;--panel:#1a1a19}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:'Schibsted Grotesk',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s}
-a{color:inherit;text-decoration:none}a:hover{opacity:.7}
+/* Geist y Geist Mono, las de la app, servidas desde acá. */
+@font-face{font-family:Geist;src:url(fonts/geist.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Geist Mono';src:url(fonts/geist-mono.woff2) format('woff2');font-weight:100 900;font-display:swap}
+
+/* Tokens de Theme.kt. El modo oscuro solo cambia los tokens.
+   Criterio: como la app y sus imágenes para compartir. Texto alineado a la izquierda sobre una grilla
+   de 12 columnas, filetes de 1 px en vez de tarjetas, sin sombras ni degradés, pantallas de la app
+   en vez de dibujos, y el naranja solo en el punto, la barra de la meta y el bloque final. */
+:root{--bg:#F4F4F0;--ink:#121212;--body:#3A3A36;--muted:#6E6E68;--line:#E2E2DC;--chip:#EAEAE4;
+  --accent:#FF5A36;--move:#3F7FE0;--social:#C28A1E;
+  --sans:Geist,system-ui,-apple-system,sans-serif;--mono:'Geist Mono',ui-monospace,monospace;
+  --pad:clamp(20px,4.5vw,56px);--gap:clamp(16px,2vw,24px)}
+html[data-theme=dark]{--bg:#0E0E0E;--ink:#F2F2EE;--body:#C9C9C4;--muted:#9A9A94;--line:#2A2A28;--chip:#232321}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:clip;transition:background .3s,color .3s}
+h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 .dot{color:var(--accent)}
-.mono{font-family:var(--mono)}
-.eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;color:var(--muted);line-height:1.6}
-.wrap{max-width:1440px;margin:0 auto}
-header{position:sticky;top:0;z-index:10;background:var(--bg);transition:background .3s;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:clamp(20px,3vw,32px) var(--pad)}
-.logo{font-size:34px;font-weight:800;letter-spacing:-0.04em}
-.nav{display:flex;align-items:center;gap:clamp(16px,2.5vw,28px);font-family:var(--mono);font-size:14px}
-.lang{display:flex;gap:20px}
-.lang button{color:#8a8780}.lang button[aria-pressed=true]{color:var(--fg)}
-.pill{background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;white-space:nowrap}
-.btn{display:inline-flex;align-items:center;gap:14px;background:var(--fg);color:var(--bg);padding:18px 28px;border-radius:999px;font-size:19px;font-weight:500}
-.btn .mono{font-size:13px;color:#8a8780}
-h1,h2,h3,p{margin:0}
-h2{font-weight:800;letter-spacing:-0.05em;line-height:.95;text-wrap:balance}
-.hero{padding:clamp(40px,7.5vw,96px) var(--pad) 24px;display:flex;flex-direction:column;gap:clamp(28px,4.5vw,56px)}
-.hero h1{font-size:clamp(54px,15.6vw,200px);font-weight:800;line-height:.86;letter-spacing:-0.065em}
-.hero-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:28px;padding-top:clamp(28px,3vw,40px);border-top:1px solid var(--line)}
-.lead{font-size:clamp(20px,2.2vw,28px);line-height:1.3;max-width:520px;color:var(--text);text-wrap:pretty}
-.cta{display:flex;flex-wrap:wrap-reverse;align-items:center;gap:16px 20px}
-.note{font-size:16px;color:var(--muted)}
-.score{padding:clamp(80px,10vw,140px) var(--pad) 0;display:flex;flex-direction:column;gap:clamp(20px,2.5vw,32px)}
-.score-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(32px,5vw,80px);align-items:end}
-.total{font-size:clamp(120px,17vw,230px);font-weight:800;line-height:.82;letter-spacing:-0.07em;font-variant-numeric:tabular-nums}
-.total-label{display:block;margin-top:16px;font-size:clamp(18px,1.7vw,22px);color:var(--muted)}
-.rows{list-style:none;margin:0;padding:0}
-/* Como la pantalla Hoy de la app: cada fuente con su color. Se prenden de a una y el total sube. */
-.rows li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:16px;align-items:center;padding:clamp(14px,1.6vw,20px) 0;border-top:1px solid var(--line);opacity:.18;transition:opacity .5s}
-.rows li:last-child{border-bottom:1px solid var(--line)}
-.rows li.on{opacity:1}
-.rows i{width:10px;height:10px;border-radius:50%}
-.total .of{font-size:.3em;letter-spacing:-0.03em;color:var(--muted);margin-left:.08em}
-.goal-line{margin-top:20px;font-size:clamp(18px,1.7vw,22px);line-height:1.4;color:var(--text);max-width:420px}
-.rows b{display:block;font-size:clamp(19px,1.8vw,24px);font-weight:500;letter-spacing:-0.02em}
-.rows small{display:block;margin-top:2px;font-family:var(--mono);font-size:13px;color:var(--muted)}
-.rows span:last-child{font-size:clamp(19px,1.8vw,24px);font-weight:700;font-variant-numeric:tabular-nums}
-.irl{padding:clamp(96px,12vw,160px) var(--pad);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:clamp(48px,6vw,80px);align-items:start}
-.irl h2{font-size:clamp(46px,8.1vw,104px);line-height:.9;letter-spacing:-0.055em}
-.irl-text{display:flex;flex-direction:column;gap:clamp(20px,2.5vw,32px)}
-.irl-text p{font-size:clamp(18px,1.7vw,22px);line-height:1.5;color:var(--text);max-width:560px;text-wrap:pretty}
-.board{display:flex;flex-direction:column;gap:clamp(20px,2.5vw,28px)}
-.caption{display:flex;flex-direction:column;gap:10px;min-height:clamp(96px,9vw,120px)}
-.caption p{font-size:clamp(24px,2.6vw,34px);font-weight:700;letter-spacing:-0.03em;line-height:1.1;transition:opacity .3s}
-.steps-nav{display:flex;align-items:center;gap:16px}
-.steps-nav>button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);font-size:18px}
-.js-dots{display:flex;gap:8px}
-.js-dots button{width:10px;height:10px;border-radius:999px;background:color-mix(in srgb,var(--fg) 20%,transparent);transition:width .3s,background .3s}
-.js-dots button[aria-current=true]{width:28px;background:var(--accent)}
-.caption p.swap,.caption span.swap{animation:swap .45s ease-out}
-.pop{display:inline-block;animation:pop .4s ease-out}
-@keyframes swap{from{opacity:0;transform:translateY(14px)}}
-@keyframes pop{from{transform:scale(1.5);color:var(--accent)}}
-.irl-rows{touch-action:pan-y;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
-.irl-rows li{grid-template-columns:28px minmax(0,1fr) auto}
-.irl-rows li:last-child{border-bottom:0}
-.irl-rows i{width:auto;height:auto;background:none!important;font-style:normal;font-size:clamp(17px,1.6vw,20px);font-weight:700;color:var(--muted);transition:color .3s}
-.podium .irl-rows li:nth-child(n){opacity:.45}
-.podium .irl-rows li.top{opacity:1}
-.podium .irl-rows li.top i{color:var(--accent)}
-.pot{display:flex;align-items:baseline;gap:12px;font-family:var(--mono);font-size:14px;color:var(--muted);opacity:0;transition:opacity .5s}
-.pot b{font-family:'Schibsted Grotesk',sans-serif;font-size:clamp(26px,2.6vw,34px);font-weight:800;color:var(--accent)}
-.pot.on{opacity:1}
-.week{padding:clamp(96px,12vw,160px) var(--pad) 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(48px,6vw,96px);align-items:center}
-.week-main{display:flex;flex-direction:column;gap:clamp(28px,3vw,40px)}
-/* Las barras del widget: cada día se llena de abajo hacia arriba; el comodín queda en naranja claro. */
-.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(6px,1vw,12px)}
-.bar{height:clamp(110px,12vw,170px);border-radius:12px;background:color-mix(in srgb,var(--fg) 8%,transparent);overflow:hidden;display:flex;align-items:flex-end}
-.bar i{display:block;width:100%;height:100%;background:var(--accent);transform:scaleY(0);transform-origin:bottom;transition:transform .5s ease-out}
-.bar.free i{background:color-mix(in srgb,var(--accent) 35%,var(--bg))}
-.bar.on i{transform:scaleY(1)}
-.days{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(6px,1vw,12px);text-align:center;font-family:var(--mono);font-size:13px;color:var(--muted)}
-.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:13px;color:var(--muted)}
-.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:var(--accent)}
-.legend span+span::before{background:color-mix(in srgb,var(--accent) 35%,var(--bg))}
-/* La tarjeta «Póster» que comparte la app, en HTML. Todo medido en cqw para que escale entera. */
-.share{overflow-x:clip;overflow-y:visible;padding:24px 12px;margin:-24px -12px;display:flex;flex-direction:column;align-items:center;gap:24px}
-/* Las cuatro tarjetas semanales de la app, en HTML, pasando como carrusel. Medidas de la app (1080 px) en cqw: px / 10.8. */
-.cards{container-type:inline-size;position:relative;width:min(100%,320px);aspect-ratio:9/16;transform:rotate(-2deg)}
-.card{position:absolute;inset:0;border-radius:4.5cqw;overflow:hidden;display:flex;flex-direction:column;opacity:0;transform:translateX(10%) scale(.96);transition:opacity .6s,transform .6s;box-shadow:0 30px 60px -30px #0006}
-.card.on{opacity:1;transform:none}
-.card.out{transform:translateX(-10%) scale(.96)}
-.wm{font-family:'Schibsted Grotesk',sans-serif;font-weight:800;letter-spacing:-0.04em}
-.wm span{color:#ff5a36}
-.c-num{background:#f4f4f1;color:#111;padding:8.9cqw}
-.c-top{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:3cqw;color:#6b6b66}
-.c-top .wm{font-size:7.8cqw;color:#111}
-.c-kicker{margin-top:14cqw;font-size:4.8cqw;font-weight:500;color:#6b6b66}
-.c-big{font-size:46cqw;font-weight:700;letter-spacing:-0.075em;line-height:.85;margin-top:3cqw}
-.c-big span{font-size:16.7cqw;color:#ff5a36;font-weight:600;letter-spacing:-0.04em}
-.c-sub{font-size:5.9cqw;font-weight:500;letter-spacing:-0.02em;margin-top:3cqw}
-.c-bars,.c-letters{display:grid;grid-template-columns:repeat(7,1fr);gap:1.85cqw}
-.c-bars{margin-top:auto;height:28cqw;align-items:end}
-.c-bars i{border-radius:1.7cqw;background:#e4e4df}
-.c-bars .met{background:#ff5a36}
-.c-letters{margin-top:2cqw;text-align:center;font-family:var(--mono);font-size:2.8cqw;color:#6b6b66}
-.c-stats{margin:4cqw 0 0;padding-top:4cqw;border-top:.3cqw solid #e4e4df;display:grid;grid-template-columns:repeat(4,1fr);gap:2cqw}
-.c-stats dt{font-size:5.4cqw;font-weight:700;letter-spacing:-0.03em}
-.c-stats dd{margin:0;font-size:2.6cqw;color:#6b6b66}
-.c-foot{margin-top:5cqw;font-size:4.8cqw;font-weight:600;letter-spacing:-0.02em}
-.c-ticket{background:#e9e8e2;justify-content:center}
-.paper{margin:0 8cqw;background:#fff;color:#111;padding:8cqw 6cqw;transform:rotate(-1.5deg);font-family:var(--mono);font-size:3cqw;display:flex;flex-direction:column;gap:1.6cqw;
-  -webkit-mask:radial-gradient(1.85cqw at 50% 0,#0000 98%,#000) 50% 0/3.7cqw 51% repeat-x,radial-gradient(1.85cqw at 50% 100%,#0000 98%,#000) 50% 100%/3.7cqw 51% repeat-x;
-  mask:radial-gradient(1.85cqw at 50% 0,#0000 98%,#000) 50% 0/3.7cqw 51% repeat-x,radial-gradient(1.85cqw at 50% 100%,#0000 98%,#000) 50% 100%/3.7cqw 51% repeat-x}
-.paper .wm{font-size:11cqw;text-align:center}
-.t-center{text-align:center}
-.t-muted{color:#6b6b66}
-.paper hr{width:100%;border:0;border-top:.37cqw dashed #111;margin:1.2cqw 0}
-.t-line{display:flex;justify-content:space-between;gap:2cqw}
-.t-line.off{color:#6b6b66}
-.t-total{display:flex;justify-content:space-between;align-items:baseline;font-family:'Schibsted Grotesk',sans-serif}
-.t-total span{font-size:3.7cqw;font-weight:600}
-.t-total b{font-size:10.4cqw;font-weight:700;letter-spacing:-0.04em}
-.t-code{height:9cqw;width:62%;margin:1.5cqw auto 0;background:repeating-linear-gradient(90deg,#111 0 .6cqw,#0000 .6cqw 1.2cqw,#111 1.2cqw 2.2cqw,#0000 2.2cqw 2.8cqw,#111 2.8cqw 3.1cqw,#0000 3.1cqw 3.9cqw)}
-.c-off{background:#0e0e0f;color:#f2f2ef;padding:8.9cqw;align-items:center;text-align:center}
-.glow{margin-top:6cqw;width:46cqw;height:46cqw;border-radius:50%;background:radial-gradient(circle,#ff5a366b 0,#ff5a361f 38%,#ff5a3600 70%);display:grid;place-items:center}
-.glow i{width:5.6cqw;height:5.6cqw;border-radius:50%;background:#ff5a36}
-.o-kicker{font-family:var(--mono);font-size:3cqw;letter-spacing:.08em;color:#9a9a96}
-.o-big{font-size:33cqw;font-weight:700;letter-spacing:-0.07em;line-height:1}
-.o-phrase{font-size:5.2cqw;color:#c9c9c4;line-height:1.25}
-.o-stats{margin-top:3cqw;font-size:3cqw;color:#9a9a96}
-.o-dots,.o-letters{display:flex;gap:3.3cqw}
-.o-dots{margin-top:auto}
-.o-dots i{width:4cqw;height:4cqw;border-radius:50%;border:.37cqw solid #2a2a2d;box-sizing:border-box}
-.o-dots .met{background:#ff5a36;border-color:#ff5a36}
-.o-letters{margin-top:1.5cqw;font-family:var(--mono);font-size:2.6cqw;color:#74746f}
-.o-letters span{width:4cqw}
-.o-foot{align-self:stretch;display:flex;justify-content:space-between;align-items:baseline;margin-top:6cqw}
-.o-foot .wm{font-size:6.7cqw}
-.o-foot span:last-child{font-size:4.1cqw;font-weight:600}
-.c-poster{background:#ff5a36;color:#0e0e0e;padding:8cqw}
-.poster-top{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:3.6cqw}
-.poster-top .wm{font-size:9cqw}
-.poster-top .wm span{color:#f4f3ef}
-.c-poster h3{margin-top:auto;font-size:13cqw;font-weight:800;line-height:.95;letter-spacing:-0.06em}
-.c-poster h3 em{display:block;white-space:nowrap;font-style:normal;font-size:22cqw;line-height:.95;color:#f4f3ef;letter-spacing:-0.075em;margin:.05em 0}
-.c-poster dl{margin:9cqw 0 0;padding-top:4cqw;border-top:2px solid #0e0e0e;display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
-.c-poster dt{font-size:8cqw;font-weight:800;letter-spacing:-0.04em;line-height:1}
-.c-poster dd{margin:0;font-size:3.6cqw}
-.picker{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-family:var(--mono);font-size:13px}
-.picker button{padding:7px 14px;border-radius:999px;color:var(--muted)}
-.picker button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-.privacy{margin:0 clamp(12px,5vw,64px);background:var(--panel);color:var(--panel-fg);border-radius:clamp(22px,2.2vw,28px);padding:clamp(40px,6vw,88px) clamp(24px,4.4vw,56px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
-.privacy h2{font-size:clamp(38px,5.6vw,72px)}
-.privacy p{font-family:var(--mono);font-size:clamp(14px,1.4vw,16px);line-height:1.6;color:var(--panel-text)}
-.end{padding:0 var(--pad) clamp(32px,5vw,64px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
-footer{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding-top:clamp(56px,7vw,96px);font-family:var(--mono);font-size:13px;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 var(--pad)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:clamp(40px,6vw,64px)}
+@media (min-width:900px){.grid{grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap)}}
+
+/* Tipografía: la de la app. Pesos 800 apretados para lo grande, 400 a 600 para leer. */
+.label{font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(64px,12.5vw,168px);font-weight:800;line-height:.86;letter-spacing:-0.065em}
+h2{font-size:clamp(40px,6vw,80px);font-weight:800;line-height:.92;letter-spacing:-0.055em;text-wrap:balance}
+h3{font-size:20px;font-weight:600;letter-spacing:-0.02em;line-height:1.25}
+.lede{font-size:clamp(20px,2.2vw,24px);line-height:1.35;color:var(--body);letter-spacing:-0.01em}
+
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);transition:background .3s}
+header .wrap{height:64px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:26px;font-weight:800;letter-spacing:-0.045em;line-height:1}
+.nav{display:flex;align-items:center;gap:clamp(12px,2.4vw,28px);font-size:15px}
+.links{display:none;gap:24px}
+@media (min-width:720px){.links{display:flex}}
+.pill{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.pill:hover{background:var(--body)}
+.pill .mono{font-family:var(--mono);font-size:12px;margin-left:6px;opacity:.7}
+html{scroll-padding-top:72px}
+.nav a{text-decoration:none;color:var(--muted)}.nav a:hover{color:var(--ink)}
+.lang{display:flex;font-family:var(--mono);font-size:12px}
+.lang button{height:40px;min-width:32px;color:var(--muted)}
+.lang button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+
+/* El botón principal de la app: tinta, 56 de alto, pastilla. Uno solo, arriba y al final. */
+.btn{display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 28px;border-radius:28px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:600;letter-spacing:-0.01em;text-decoration:none}
+.btn:hover{background:var(--body)}
+.btn svg{width:18px;height:18px}
+.meta{margin-top:16px;font-family:var(--mono);font-size:12px;line-height:18px;letter-spacing:.02em;color:var(--muted)}
+.meta a{color:inherit;text-underline-offset:3px}.meta a:hover{color:var(--ink)}
+
+/* Pantallas de la app: la pantalla sola, con un filete, sin marco de celu ni sombra. */
+.shot{container-type:inline-size;width:100%;max-width:340px;border:1px solid var(--line);border-radius:36px;overflow:hidden}
+.screen{--u:calc(100cqw / 390);overflow:hidden;background:#F4F4F0;color:#121212;font-family:var(--sans);position:relative;aspect-ratio:390/800;padding:calc(var(--u)*40) calc(var(--u)*24) 0}
+html[data-theme=dark] .screen{background:#0E0E0E;color:#F2F2EE}
+.s-top{display:flex;align-items:center;justify-content:space-between;height:calc(var(--u)*44)}
+.s-logo{font-size:calc(var(--u)*24);font-weight:800;letter-spacing:-0.04em}
+.s-chip{height:calc(var(--u)*32);padding:0 calc(var(--u)*12);border-radius:calc(var(--u)*16);background:#EAEAE4;display:flex;align-items:center;gap:calc(var(--u)*6);font-size:calc(var(--u)*13);font-weight:600;white-space:nowrap}
+.s-chip span{color:#6E6E68;font-weight:500}
+html[data-theme=dark] .s-chip{background:#232321}
+.s-date{margin-top:calc(var(--u)*18);font-size:calc(var(--u)*15);color:#6E6E68}
+html[data-theme=dark] .s-date,html[data-theme=dark] .s-sub,html[data-theme=dark] .s-days span{color:#9A9A94}
+.s-score{display:flex;align-items:baseline;gap:calc(var(--u)*6);margin-top:calc(var(--u)*2)}
+.s-score b{font-size:calc(var(--u)*112);line-height:calc(var(--u)*104);font-weight:800;letter-spacing:-0.05em}
+.s-score span{font-size:calc(var(--u)*32);font-weight:700;color:#6E6E68}
+.s-seg{margin-top:calc(var(--u)*16);display:grid;grid-template-columns:repeat(10,1fr);gap:calc(var(--u)*4)}
+.s-seg i{height:calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#E2E2DC;transition:background .25s}
+html[data-theme=dark] .s-seg i,html[data-theme=dark] .s-days i{background:#2A2A28}
+.s-seg i.on{background:var(--accent)}
+.s-msg{margin-top:calc(var(--u)*14);font-size:calc(var(--u)*16);line-height:1.35}
+.s-btn{margin-top:calc(var(--u)*18);height:calc(var(--u)*56);border-radius:calc(var(--u)*28);background:#121212;color:#F4F4F0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*17);font-weight:600}
+html[data-theme=dark] .s-btn{background:#F2F2EE;color:#121212}
+.s-week{margin-top:calc(var(--u)*26);display:flex;justify-content:space-between;font-size:calc(var(--u)*15)}
+.s-week b{font-weight:600}.s-week span{color:#6E6E68}
+.s-days{margin-top:calc(var(--u)*10);display:grid;grid-template-columns:repeat(7,1fr);gap:calc(var(--u)*6);text-align:center}
+.s-days i{display:block;height:calc(var(--u)*36);border-radius:calc(var(--u)*10);background:#E2E2DC}
+.s-days i.met{background:var(--accent)}
+.s-days i.part{background:linear-gradient(to top,var(--accent) 80%,#E2E2DC 80%)}
+html[data-theme=dark] .s-days i.part{background:linear-gradient(to top,var(--accent) 80%,#2A2A28 80%)}
+.s-days span{display:block;margin-top:calc(var(--u)*6);font-size:calc(var(--u)*12);color:#6E6E68;font-weight:500}
+.s-rows{margin-top:calc(var(--u)*18);border-top:1px solid #E2E2DC}
+.s-row{display:flex;align-items:center;gap:calc(var(--u)*12);min-height:calc(var(--u)*62);border-bottom:1px solid #E2E2DC}
+html[data-theme=dark] .s-rows,html[data-theme=dark] .s-row{border-color:#2A2A28}
+.s-row i{width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:50%;flex:none}
+.s-row div{flex:1;min-width:0}
+.s-row b{display:block;font-size:calc(var(--u)*17);font-weight:600;line-height:1.3}
+.s-sub{display:block;font-size:calc(var(--u)*14);color:#6E6E68}
+.s-row strong{font-size:calc(var(--u)*18);font-weight:700}
+.s-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*72);border-top:1px solid #E2E2DC;display:grid;grid-template-columns:repeat(3,1fr);font-size:calc(var(--u)*12);color:#6E6E68}
+.s-nav>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*4)}
+.s-nav>span:first-child{color:#121212;font-weight:600}
+.s-nav svg{width:calc(var(--u)*24);height:calc(var(--u)*24)}
+html[data-theme=dark] .s-nav{border-color:#2A2A28;color:#9A9A94}
+html[data-theme=dark] .s-nav>span:first-child{color:#F2F2EE}
+
+
+
+/* 1. Portada */
+.hero{padding:clamp(48px,8vw,104px) 0 clamp(72px,10vw,128px)}
+.hero h1{grid-column:1/-1}
+.hero .copy{align-self:end}
+.hero .lede{margin-top:28px;max-width:20em}
+.hero .cta{margin-top:40px}
+.hero .shot{justify-self:center}
+@media (min-width:900px){
+  .hero .copy{grid-column:1/8}
+  .hero .shot{grid-column:9/13;justify-self:end;margin-top:-8px}
+  .hero h1{grid-column:1/13;margin-bottom:8px}
+}
+
+/* 2. Cómo funciona: una lista con filetes, como las filas de Hoy. */
+.how{border-top:1px solid var(--line);padding:clamp(56px,8vw,104px) 0}
+.how .head{grid-column:1/-1}
+.how h2{margin-top:20px}
+.how ol{grid-column:1/-1;border-top:1px solid var(--line)}
+.how li{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:16px;padding:22px 0;border-bottom:1px solid var(--line)}
+.how li i{width:10px;height:10px;border-radius:50%;margin-top:8px}
+.how li p{grid-column:2;color:var(--muted);margin-top:4px}
+@media (min-width:900px){
+  .how .head{grid-column:1/6}
+  .how ol{grid-column:7/13;align-self:end}
+  .how li{grid-template-columns:10px minmax(0,1fr) minmax(0,1fr);padding:28px 0}
+  .how li p{grid-column:3;margin-top:0}
+}
+
+/* 3. IRL: el negro del modo mesa, de borde a borde. */
+.irl{background:#0B0B0B;color:#F2F2EE;padding:clamp(72px,10vw,136px) 0}
+html[data-theme=dark] .irl{border-block:1px solid var(--line)}
+.irl .label{color:#9A9A94}
+.irl .copy{align-self:center}
+.irl h2{margin-top:20px}
+.steps{margin-top:40px;border-top:1px solid #2A2A28;max-width:34em}
+.steps li{display:grid;grid-template-columns:40px minmax(0,1fr);padding:20px 0;border-bottom:1px solid #2A2A28;font-size:clamp(18px,1.8vw,20px);line-height:1.35;color:#F2F2EE}
+.steps .n{font-family:var(--mono);font-size:13px;line-height:26px;color:#9A9A94}
+.irl .shot{border-color:#2A2A28;justify-self:center}
+@media (min-width:900px){.irl .copy{grid-column:1/7}.irl .shot{grid-column:9/13;justify-self:end}}
+
+.m{--u:calc(100cqw / 390);aspect-ratio:390/800;background:#0B0B0B;color:#F2F2EE;font-family:var(--sans);padding:calc(var(--u)*40) calc(var(--u)*24) calc(var(--u)*28);display:flex;flex-direction:column}
+.m-top{display:flex;align-items:center;height:calc(var(--u)*44);font-size:calc(var(--u)*14)}
+.m-top span:first-child{flex:1;color:#9A9A94}
+.m-top i{width:calc(var(--u)*8);height:calc(var(--u)*8);border-radius:50%;background:var(--accent);margin-right:calc(var(--u)*8)}
+.m-k{margin-top:calc(var(--u)*32);font-size:calc(var(--u)*17);color:#9A9A94}
+.m-t{font-size:calc(var(--u)*128);line-height:calc(var(--u)*132);font-weight:800;letter-spacing:-0.047em}
+.m-s{font-size:calc(var(--u)*14);color:#9A9A94}
+.m-g{margin-top:calc(var(--u)*32);display:flex;font-size:calc(var(--u)*15)}
+.m-g b{flex:1;font-weight:600}.m-g span{color:#9A9A94}
+.m-bar{margin-top:calc(var(--u)*10);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*6)}
+.m-bar i{height:calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#2A2A28;overflow:hidden}
+.m-bar i b{display:block;height:100%;background:var(--accent)}
+.m-n{margin-top:calc(var(--u)*10);font-size:calc(var(--u)*14);line-height:1.35;color:#9A9A94}
+.m-f{margin-top:calc(var(--u)*20);font-size:calc(var(--u)*15);line-height:1.4;color:var(--accent)}
+.m-end{margin-top:auto;text-align:center;font-size:calc(var(--u)*15);color:#9A9A94}
+.m-hold{margin-top:calc(var(--u)*16);height:calc(var(--u)*56);border-radius:calc(var(--u)*28);border:1.5px solid #3A3A3D;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*17);font-weight:600;color:#F2F2EE}
+
+/* 4. Cierre: como la imagen Póster que comparte la app. Naranja, tinta y el punto claro. */
+.poster{background:var(--accent);color:#121212;padding:clamp(72px,10vw,136px) 0}
+.poster .label{color:#121212}
+.poster h2{grid-column:1/-1;font-size:clamp(52px,9vw,128px);margin-top:20px}
+.poster h2 .dot{color:#F4F4F0}
+.poster .row{grid-column:1/-1;border-top:1.5px solid #121212;padding-top:24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+.poster .row>p{font-size:clamp(18px,2vw,22px);font-weight:600;letter-spacing:-0.01em}
+.poster .btn{background:#121212;color:#F4F4F0}.poster .btn:hover{background:#3A1A10}
+.poster .meta{color:#3A1A10;margin-top:12px}
+
+/* Preguntas: filetes, sin cajas. */
+.faq{padding:clamp(64px,8vw,104px) 0 0}
+.faq .label{grid-column:1/-1}
+.faq .list{grid-column:1/-1;border-top:1px solid var(--line)}
+@media (min-width:900px){.faq .label{grid-column:1/5;padding-top:22px}.faq .list{grid-column:5/13}}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:19px;font-weight:600;letter-spacing:-0.015em}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';width:12px;height:12px;flex:none;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+details[open] summary::after{transform:translateY(3px) rotate(-135deg)}
+details p{padding:0 0 24px;color:var(--body);max-width:36em}
+
+footer .wrap{margin-top:clamp(72px,9vw,120px);padding-top:24px;padding-bottom:40px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:var(--muted)}
+footer .wrap{border-top:1px solid var(--line)}
+footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+
 #veil{position:fixed;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;z-index:50;transform:scale(0);opacity:0}
-@media (max-width:480px){.lang{gap:14px}.nav{gap:14px}}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="veil" aria-hidden="true"></div>
-<div class="wrap">
-
-<header>
+<header><div class="wrap">
 <button class="logo js-theme" aria-label="Switch color mode" data-i18n-label="toggle">off<span class="js-dot dot">.</span></button>
-<div class="nav"><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span><a class="pill" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk" data-i18n="download">Download</a></div>
-</header>
+<div class="nav">
+<span class="links"><a href="#irl" data-i18n="navIrl">Hangouts</a><a href="#faq" data-i18n="navFaq">Questions</a></span>
+<span class="lang" role="group" aria-label="Language"><button data-lang="es">ES</button><button data-lang="en">EN</button></span>
+<a class="pill" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><span data-i18n="pill">Download</span><span class="mono">APK</span></a>
+</div>
+</div></header>
 
 <main>
 <!-- #download: el link que comparte la app abre acá, con el botón de descarga a la vista. -->
-<section class="hero" id="download">
-<h1 data-i18n="h1">Life happens<br>off<span class="dot">.</span></h1>
-<div class="hero-row">
-<p class="lead" data-i18n="lead">Put your phone down, score points and get together with your people.</p>
-<span class="note" data-i18n="onlyAndroid">Android 9+. Android only, for now.</span>
+<section class="hero" id="download"><div class="wrap grid">
+<h1 data-i18n="h1">Life happens off<span class="dot">.</span></h1>
+<div class="copy">
+<p class="lede" data-i18n="lead">Put your phone down. Score points.</p>
+<div class="cta"><a class="btn" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="download">Download for Android</span></a></div>
+<p class="meta" data-i18n="under">Free · Android 9+ · <a href="#faq">How to install it</a></p>
 </div>
-</section>
+<figure class="shot" aria-hidden="true">
+<div class="screen">
+<div class="s-top"><span class="s-logo">off<span class="dot">.</span></span><span class="s-chip"><b data-i18n="sLevel">Level 2</b><span>· 375 pts</span></span></div>
+<div class="s-date" data-i18n="sDate">Wednesday 16 · Hi, Juli</div>
+<div class="s-score"><b class="num js-score">8</b><span>/10</span></div>
+<div class="s-seg js-seg"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p class="s-msg" data-i18n="sMsg"><b>2</b> to go. 1 h more with your phone locked gets you there.</p>
+<div class="s-btn" data-i18n="sBtn">Lock for 30 min · counts double</div>
+<div class="s-week"><b data-i18n="sWeek">This week</b><span data-i18n="sStreak">6 day streak</span></div>
+<div class="s-days"><div><i class="met"></i><span data-i18n="d0">M</span></div><div><i class="met"></i><span data-i18n="d1">T</span></div><div><i class="part"></i><span data-i18n="d2">W</span></div><div><i></i><span data-i18n="d3">T</span></div><div><i></i><span data-i18n="d4">F</span></div><div><i></i><span data-i18n="d5">S</span></div><div><i></i><span data-i18n="d6">S</span></div></div>
+<div class="s-rows">
+<div class="s-row"><i style="background:var(--accent)"></i><div><b data-i18n="fLocked">Phone locked</b><span class="s-sub" data-i18n="fLockedD">2 h 30 min · 2 h straight</span></div><strong>+6</strong></div>
+<div class="s-row"><i style="background:var(--move)"></i><div><b data-i18n="fMove">Movement</b><span class="s-sub" data-i18n="fMoveD">2,640 steps · no exercise</span></div><strong>+2</strong></div>
+<div class="s-row"><i style="background:var(--social)"></i><div><b data-i18n="fSocial">Social &amp; unlocks</b><span class="s-sub" data-i18n="fSocialD">24 min of social media left</span></div><strong>0</strong></div>
+</div>
+<div class="s-nav"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg><span data-i18n="sToday">Today</span></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>IRL</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 20v-6M12 20V7M18 20v-9"/></svg><span data-i18n="sHistory">History</span></span></div>
+</div>
+</figure>
+</div></section>
 
-<section class="score">
-<div class="eyebrow" data-i18n="oneDay">ONE DAY</div>
-<div class="score-board">
-<div><div class="total"><span class="js-total">0</span><span class="of">/10</span></div><span class="total-label" data-i18n="totalLabel">points today</span>
-<p class="goal-line" data-i18n="goalLine">One goal a day. Meet it and your streak grows.</p></div>
-<ul class="rows">
-<li data-v="5"><i style="background:#ff5a36"></i><span><b data-i18n="p1">Phone locked</b><small data-i18n="d1">2 h 30 min · 2 h straight</small></span><span>+5</span></li>
-<li data-v="3"><i style="background:#3f7fe0"></i><span><b data-i18n="p2">Movement</b><small data-i18n="d2">6,400 steps with your phone locked</small></span><span>+3</span></li>
-<li data-v="0"><i style="background:#c28a1e"></i><span><b data-i18n="p4">Social media</b><small data-i18n="d4">24 min left</small></span><span>0</span></li>
-</ul>
-</div>
-</section>
+<section class="how"><div class="wrap grid">
+<div class="head"><p class="label" data-i18n="howL">How it works</p><h2 data-i18n="howH">Three things, that's it<span class="dot">.</span></h2></div>
+<ol>
+<li><i style="background:var(--accent)"></i><h3 data-i18n="h1t">Lock your phone</h3><p data-i18n="h1p">Every half hour locked scores.</p></li>
+<li><i style="background:var(--move)"></i><h3 data-i18n="h2t">Get moving</h3><p data-i18n="h2p">Steps count when you're not looking at it.</p></li>
+<li><i style="background:var(--ink)"></i><h3 data-i18n="h3t">Hit your goal</h3><p data-i18n="h3p">One a day. Your streak grows.</p></li>
+</ol>
+</div></section>
 
-<section class="week">
-<div class="week-main">
-<div class="eyebrow" data-i18n="yourWeek">YOUR WEEK</div>
-<div><div class="total js-streak">7</div><span class="total-label" data-i18n="streakLabel">day streak</span></div>
-<div>
-<div class="bars js-bars"><div class="bar"><i></i></div><div class="bar"><i></i></div><div class="bar"><i></i></div><div class="bar"><i></i></div><div class="bar"><i></i></div><div class="bar free"><i></i></div><div class="bar"><i></i></div></div>
-<div class="days" style="margin-top:10px"><span data-i18n="wd0">M</span><span data-i18n="wd1">T</span><span data-i18n="wd2">W</span><span data-i18n="wd3">T</span><span data-i18n="wd4">F</span><span data-i18n="wd5">S</span><span data-i18n="wd6">S</span></div>
+<section class="irl" id="irl"><div class="wrap grid">
+<div class="copy">
+<p class="label" data-i18n="irlL">IRL · Hangouts</p>
+<h2 data-i18n="irlH">Get together with friends. Nobody touches their phone<span class="dot">.</span></h2>
+<ol class="steps">
+<li><span class="n">1</span><p data-i18n="s1">One person starts the hangout in the app.</p></li>
+<li><span class="n">2</span><p data-i18n="s2">Everyone else joins by bringing their phone close.</p></li>
+<li><span class="n">3</span><p data-i18n="s3">At the end you see who held out longest and whether you hit the goal together.</p></li>
+</ol>
 </div>
-<div class="legend"><span data-i18n="goalMet">goal met</span><span data-i18n="freePass">free pass, one a week</span></div>
-</div>
-<div class="share">
-<div class="eyebrow" data-i18n="shareWeek">SHARE YOUR WEEK</div>
-<div class="cards js-cards" aria-label="Weekly cards you can share" data-i18n-label="posterLabel">
-<div class="card c-num">
-<div class="c-top"><b class="wm">off<span>.</span></b><span data-i18n="cRange">OCT 19–25</span></div>
-<p class="c-kicker" data-i18n="cMyWeek">My week off</p>
-<div class="c-big">29<span>h</span></div>
-<p class="c-sub" data-i18n="cFaceDown">with my phone locked</p>
-<div class="c-bars"><i class="met" style="height:100%"></i><i class="met" style="height:87%"></i><i class="met" style="height:93%"></i><i class="met" style="height:77%"></i><i class="met" style="height:83%"></i><i class="" style="height:50%"></i><i class="met" style="height:90%"></i></div>
-<div class="c-letters"><span data-i18n="wd0">M</span><span data-i18n="wd1">T</span><span data-i18n="wd2">W</span><span data-i18n="wd3">T</span><span data-i18n="wd4">F</span><span data-i18n="wd5">S</span><span data-i18n="wd6">S</span></div>
-<dl class="c-stats"><div><dt>113</dt><dd data-i18n="pc1">points</dd></div><div><dt>14</dt><dd data-i18n="pc2">day streak</dd></div><div><dt>1 h</dt><dd data-i18n="pc3">of exercise</dd></div><div><dt data-i18n="pc4n">10,491</dt><dd data-i18n="pc4">steps</dd></div></dl>
-<p class="c-foot" data-i18n="cCounts">What happens off, counts.</p>
-</div>
-<div class="card c-ticket"><div class="paper">
-<b class="wm">off<span>.</span></b>
-<div class="t-center" style="letter-spacing:.12em" data-i18n="cReceipt">WEEKLY RECEIPT</div>
-<div class="t-center t-muted">19.10.2026 – 25.10.2026</div>
-<hr>
-<div class="t-line"><span><span data-i18n="dd0">MON</span> · <span data-i18n="cGoal">GOAL</span></span><span>5:00</span></div>
-<div class="t-line"><span><span data-i18n="dd1">TUE</span> · <span data-i18n="cGoal">GOAL</span></span><span>4:20</span></div>
-<div class="t-line"><span><span data-i18n="dd2">WED</span> · <span data-i18n="cGoal">GOAL</span></span><span>4:40</span></div>
-<div class="t-line"><span><span data-i18n="dd3">THU</span> · <span data-i18n="cGoal">GOAL</span></span><span>3:50</span></div>
-<div class="t-line"><span><span data-i18n="dd4">FRI</span> · <span data-i18n="cGoal">GOAL</span></span><span>4:10</span></div>
-<div class="t-line off"><span><span data-i18n="dd5">SAT</span></span><span>2:30</span></div>
-<div class="t-line"><span><span data-i18n="dd6">SUN</span> · <span data-i18n="cGoal">GOAL</span></span><span>4:30</span></div>
-<hr>
-<div class="t-total"><span>TOTAL OFF</span><b>29 h</b></div>
-<div class="t-line"><span data-i18n="tPoints">POINTS</span><span>113</span></div>
-<div class="t-line"><span data-i18n="tStreak">STREAK</span><span data-i18n="tStreakV">14 DAYS</span></div>
-<div class="t-line"><span data-i18n="tExercise">EXERCISE</span><span>1 H</span></div>
-<div class="t-line"><span data-i18n="tSteps">STEPS, PHONE LOCKED</span><span data-i18n="pc4n">10,491</span></div>
-<hr>
-<div class="t-center" style="letter-spacing:.06em" data-i18n="cThanks">THANKS FOR NOT SCROLLING</div>
-<div class="t-code"></div>
-</div></div>
-<div class="card c-off">
-<div class="glow"><i></i></div>
-<div class="o-kicker" data-i18n="cScreenOff">THIS WEEK, SCREEN OFF</div>
-<div class="o-big">29 h</div>
-<p class="o-phrase" data-i18n="cWon">I won back 29 hours from my phone.</p>
-<p class="o-stats" data-i18n="cStats">113 points · 14 day streak · 1 h of exercise</p>
-<div class="o-dots"><i class="met"></i><i class="met"></i><i class="met"></i><i class="met"></i><i class="met"></i><i class=""></i><i class="met"></i></div>
-<div class="o-letters"><span data-i18n="wd0">M</span><span data-i18n="wd1">T</span><span data-i18n="wd2">W</span><span data-i18n="wd3">T</span><span data-i18n="wd4">F</span><span data-i18n="wd5">S</span><span data-i18n="wd6">S</span></div>
-<div class="o-foot"><b class="wm">off<span>.</span></b><span data-i18n="cLife">Life happens off.</span></div>
-</div>
-<div class="card c-poster">
-<div class="poster-top"><b class="wm">off<span>.</span></b><span data-i18n="weekNo">WEEK 43</span></div>
-<h3 data-i18n="posterHead">This week<br>I won back<em>29 hours</em>from my phone.</h3>
-<dl>
-<div><dt>113</dt><dd data-i18n="pc1">points</dd></div>
-<div><dt>14</dt><dd data-i18n="pc2">day streak</dd></div>
-<div><dt>1 h</dt><dd data-i18n="pc3">of exercise</dd></div>
-<div><dt data-i18n="pc4n">10,491</dt><dd data-i18n="pc4">steps</dd></div>
-</dl>
-</div>
-</div>
-<div class="picker js-picker"><button data-i18n="kNum">Number</button><button data-i18n="kTicket">Receipt</button><button data-i18n="kOff">Lights off</button><button data-i18n="kPoster">Poster</button></div>
-</div>
-</section>
+<figure class="shot" aria-hidden="true"><div class="m">
+<div class="m-top"><span data-i18n="mGroup">‹ The barbecue crew</span><i></i><span data-i18n="mLive">In progress</span></div>
+<div class="m-k" data-i18n="mK">Together, phones down</div>
+<div class="m-t num">1:35</div>
+<div class="m-s" data-i18n="mS">Caro started it at 21:10</div>
+<div class="m-g"><b data-i18n="mG">Group goal: 2 h</b><span data-i18n="mGo">25 min to go</span></div>
+<div class="m-bar"><i><b style="width:100%"></b></i><i><b style="width:100%"></b></i><i><b style="width:100%"></b></i><i><b style="width:17%"></b></i></div>
+<div class="m-n" data-i18n="mN">It moves while your phone is locked. When you close, you'll see if everyone held out.</div>
+<div class="m-end" data-i18n="mEnd">Lock your phone and enjoy the hangout.</div>
+<div class="m-hold" data-i18n="mHold">Hold to close</div>
+</div></figure>
+</div></section>
 
-<section class="irl">
-<div class="irl-text">
-<div class="eyebrow">IRL</div>
-<h2 data-i18n="pays">Social, actually social<span class="dot">.</span></h2>
-<p data-i18n="irlIntro">Get together, put the phones away, and whoever holds out wins.</p>
+<section class="poster"><div class="wrap grid">
+<div style="grid-column:1/-1">
+<p class="label" data-i18n="endL">Download</p>
 </div>
-<div class="board js-irl">
-<div class="caption"><span class="eyebrow"><span class="js-stepno">01 / 03</span> <span class="js-clock"></span></span><p class="js-caption">Get together and lock your phones.</p></div>
-<ul class="rows irl-rows">
-<li data-share="4"><i></i><span><b>Martín</b><small class="js-status"></small></span><span></span></li>
-<li data-share="4" data-unlocks="1"><i></i><span><b>Juli</b><small class="js-status"></small></span><span></span></li>
-<li data-share="4" data-unlocks="2"><i></i><span><b>Tomi</b><small class="js-status"></small></span><span></span></li>
-<li data-share="3" data-late><i></i><span><b>Caro</b><small class="js-status"></small></span><span></span></li>
-</ul>
-<div class="pot js-pot"><span data-i18n="potLabel">Pot</span> <b class="js-pot-n">0</b></div>
-<div class="steps-nav"><button class="js-prev" aria-label="Previous step" data-i18n-label="prev">←</button><span class="js-dots"><button aria-label="1"></button><button aria-label="2"></button><button aria-label="3"></button></span><button class="js-next" aria-label="Next step" data-i18n-label="next">→</button></div>
+<h2 data-i18n="endH">What happens off, stays off<span class="dot">.</span></h2>
+<div class="row">
+<p data-i18n="endP">No account, no internet, no ads.</p>
+<div><a class="btn" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="download">Download for Android</span></a>
+<p class="meta" data-i18n="onlyAndroid">Android 9+. Android only, for now.</p></div>
 </div>
-</section>
+</div></section>
 
-<section class="privacy">
-<h2 data-i18n="stays">What happens off, stays off<span class="dot">.</span></h2>
-<p data-i18n="noList">No account, no servers, no ads. Nothing leaves your phone.</p>
-</section>
-
-<section class="end">
-<footer><span>off. · 2026 · Android 9+ · <a href="privacy" data-i18n="privacy">Privacy</a> · <a href="https://github.com/martin-izq/off-app">GitHub</a></span><span class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></span></footer>
-</section>
+<section class="faq" id="faq"><div class="wrap grid">
+<p class="label" data-i18n="faqL">Questions</p>
+<div class="list">
+<details><summary data-i18n="q1">How do I install it?</summary><p data-i18n="a1">Download off.apk on your phone and open it. If Android asks, allow your browser to install apps. New versions install over the old one and keep your data.</p></details>
+<details><summary data-i18n="q2">What does it ask for?</summary><p data-i18n="a2">Usage access, to know when your phone is locked. Health Connect for steps and nearby devices for hangouts are optional. The app has no internet permission: nothing leaves your phone.</p></details>
+<details><summary data-i18n="q3">Is there an iPhone version?</summary><p data-i18n="a3">Not yet. For now it's Android only.</p></details>
+</div>
+</div></section>
 </main>
-</div>
+
+<footer><div class="wrap">
+<span>off. · v0.6</span>
+<span><a href="https://martin-izq.github.io/off-app/privacy" data-i18n="privacy">Privacy</a> · <a href="https://github.com/martin-izq/off-app">GitHub</a></span>
+</div></footer>
 
 <script>
 // El español; el inglés es el texto del HTML.
 var ES = {
-  toggle: 'Cambiar de modo',
-  download: 'Descargar',
-  h1: 'La vida pasa<br>off<span class="dot">.</span>',
-  lead: 'Soltá el celu, sumá puntos y juntate con tu gente.',
-  oneDay: 'UN DÍA', totalLabel: 'puntos hoy', goalLine: 'Una meta por día. Cumplila y tu racha crece.',
-  p1: 'Celu bloqueado', d1: '2 h 30 min · 2 h seguidas', p2: 'Movimiento', d2: '6.400 pasos con el celu bloqueado', p4: 'Redes', d4: 'te quedan 24 min',
-  pays: 'Social, social de verdad<span class="dot">.</span>',
-  irlIntro: 'Se juntan, dejan los celus y gana el que aguanta.',
-  potLabel: 'Pozo',
-  yourWeek: 'TU SEMANA', streakLabel: 'días de racha', goalMet: 'meta cumplida', freePass: 'comodín, uno por semana',
-  wd0: 'L', wd1: 'M', wd2: 'M', wd3: 'J', wd4: 'V', wd5: 'S', wd6: 'D',
-  shareWeek: 'COMPARTÍ TU SEMANA', kNum: 'Número', kTicket: 'Ticket', kOff: 'Apagado', kPoster: 'Póster',
-  cRange: '19–25 OCT', cMyWeek: 'Mi semana off', cFaceDown: 'con el celu bloqueado', cCounts: 'Lo que pasa off, cuenta.',
-  cReceipt: 'RESUMEN SEMANAL', cGoal: 'META', dd0: 'LUN', dd1: 'MAR', dd2: 'MIÉ', dd3: 'JUE', dd4: 'VIE', dd5: 'SÁB', dd6: 'DOM',
-  tPoints: 'PUNTOS', tStreak: 'RACHA', tStreakV: '14 DÍAS', tExercise: 'EJERCICIO', tSteps: 'PASOS SIN MIRARLO', cThanks: 'GRACIAS POR NO SCROLLEAR',
-  cScreenOff: 'ESTA SEMANA, PANTALLA APAGADA', cWon: 'Le gané 29 horas al celu.', cStats: '113 puntos · 14 días de racha · 1 h de ejercicio', cLife: 'La vida pasa off.',
-  prev: 'Paso anterior', next: 'Paso siguiente',
-  posterLabel: 'Tarjetas semanales para compartir', weekNo: 'SEMANA 43', posterHead: 'Esta semana<br>le gané<em>29 horas</em>al celu.',
-  pc1: 'puntos', pc2: 'días de racha', pc3: 'de ejercicio', pc4n: '10.491', pc4: 'pasos',
-  stays: 'Lo que pasa off, queda off<span class="dot">.</span>',
-  noList: 'Sin cuenta, sin servidores, sin publicidad. Nada sale de tu teléfono.',
-  onlyAndroid: 'Android 9+. Por ahora, solo Android.', privacy: 'Privacidad'
+  toggle: 'Cambiar de modo', navFaq: 'Preguntas', navIrl: 'Juntadas', pill: 'Descargar',
+  h1: 'La vida pasa off<span class="dot">.</span>', lead: 'Soltá el celu. Sumá puntos.',
+  download: 'Descargar para Android', under: 'Gratis · Android 9 o más · <a href="#faq">Cómo instalarla</a>',
+  sLevel: 'Nivel 2', sDate: 'Miércoles 16 · Hola, Juli', sMsg: 'Te faltan <b>2</b>. Con 1 h más de celu bloqueado llegás.',
+  sBtn: 'Bloquear 30 min · vale doble', sToday: 'Hoy', sHistory: 'Historial', sWeek: 'Esta semana', sStreak: 'Racha de 6 días',
+  d0: 'L', d1: 'M', d2: 'M', d3: 'J', d4: 'V', d5: 'S', d6: 'D',
+  fLocked: 'Celu bloqueado', fLockedD: '2 h 30 min · 2 h seguidas', fMove: 'Movimiento', fMoveD: '2.640 pasos · sin ejercicio',
+  fSocial: 'Redes y desbloqueos', fSocialD: 'Te quedan 24 min de redes',
+  howL: 'Cómo funciona', howH: 'Tres cosas, nada más<span class="dot">.</span>',
+  h1t: 'Bloqueá el celu', h1p: 'Cada media hora bloqueado suma.',
+  h2t: 'Movete', h2p: 'Los pasos cuentan si no lo estás mirando.',
+  h3t: 'Cumplí tu meta', h3p: 'Una por día. Tu racha crece.',
+  irlL: 'IRL · Juntadas', irlH: 'Juntate con amigos y que nadie toque el celu<span class="dot">.</span>',
+  s1: 'Uno arranca la juntada en la app.', s2: 'Los demás se suman acercando el celu.',
+  s3: 'Al final ven quién aguantó más y si llegaron juntos a la meta.',
+  mGroup: '‹ Los del asado', mLive: 'En curso', mK: 'Juntos sin celu', mS: 'La arrancó Caro a las 21:10',
+  mG: 'Meta del grupo: 2 h', mGo: 'faltan 25 min',
+  mN: 'Avanza con tu celu bloqueado. Al cerrar se ve si aguantaron todos.',
+  mEnd: 'Bloqueá el celu y disfrutá la juntada.', mHold: 'Mantené apretado para cerrar',
+  endL: 'Descarga', endH: 'Lo que pasa off, queda off<span class="dot">.</span>', endP: 'Sin cuenta, sin internet, sin publicidad.',
+  onlyAndroid: 'Android 9 o más. Por ahora, solo Android.',
+  faqL: 'Preguntas',
+  q1: '¿Cómo la instalo?', a1: 'Bajá off.apk desde el celu y abrilo. Si Android pregunta, permití que tu navegador instale apps. Las versiones nuevas se instalan encima y guardan tus datos.',
+  q2: '¿Qué permisos pide?', a2: 'Acceso al uso, para saber cuándo está bloqueado el celu. Health Connect para los pasos y dispositivos cercanos para las juntadas son opcionales. La app no tiene permiso de internet: nada sale de tu celu.',
+  q3: '¿Hay versión para iPhone?', a3: 'Todavía no. Por ahora, solo Android.',
+  privacy: 'Privacidad'
 };
 var english = new Map();
 document.querySelectorAll('[data-i18n]').forEach(function (el) { english.set(el, el.innerHTML); });
 document.querySelectorAll('[data-i18n-label]').forEach(function (el) { english.set(el, el.getAttribute('aria-label')); });
+var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function setLang(l) {
   document.documentElement.lang = l;
@@ -356,7 +360,7 @@ function setLang(l) {
   try { localStorage.setItem('off-lang', l); } catch (e) {}
 }
 
-// Como en la app: tocar «off.» cambia de modo. Un círculo del fondo nuevo crece desde el punto, se cambia abajo y se desvanece.
+// Como en la app: tocar «off.» cambia de modo. Un círculo del fondo nuevo crece desde el punto y se desvanece.
 var veil = document.getElementById('veil');
 var busy = false;
 document.querySelectorAll('.js-theme').forEach(function (btn) {
@@ -367,7 +371,7 @@ document.querySelectorAll('.js-theme').forEach(function (btn) {
       document.documentElement.dataset.theme = next;
       try { localStorage.setItem('off-theme', next); } catch (e) {}
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    if (still) return apply();
     busy = true;
     var r = btn.querySelector('.js-dot').getBoundingClientRect();
     var x = r.left + r.width / 2, y = r.top + r.height * 0.75;
@@ -375,7 +379,7 @@ document.querySelectorAll('.js-theme').forEach(function (btn) {
     veil.style.transition = 'none';
     veil.style.left = x + 'px';
     veil.style.top = y + 'px';
-    veil.style.background = next === 'dark' ? '#0e0e0e' : '#f4f3ef';
+    veil.style.background = next === 'dark' ? '#0E0E0E' : '#F4F4F0';
     veil.style.opacity = '1';
     veil.style.transform = 'scale(0)';
     veil.getBoundingClientRect();
@@ -389,7 +393,6 @@ document.querySelectorAll('.js-theme').forEach(function (btn) {
     }, 500);
   });
 });
-
 // Sin elección a mano, sigue al sistema si cambia mientras está abierta.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (m) {
   var chosen = null;
@@ -397,228 +400,23 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (
   if (!chosen) document.documentElement.dataset.theme = m.matches ? 'dark' : 'light';
 });
 
+
+// La pantalla Hoy de la portada: la barra de la meta se llena de a una hasta 8 de 10.
+(function () {
+  var segs = [].slice.call(document.querySelectorAll('.js-seg i'));
+  var out = document.querySelector('.js-score');
+  var goal = 8;
+  if (still) { segs.slice(0, goal).forEach(function (s) { s.classList.add('on'); }); return; }
+  out.textContent = 0;
+  segs.slice(0, goal).forEach(function (s, i) {
+    setTimeout(function () { s.classList.add('on'); out.textContent = i + 1; }, 500 + i * 140);
+  });
+})();
+
 document.querySelectorAll('.lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
 var saved = null;
 try { saved = localStorage.getItem('off-lang'); } catch (e) {}
 setLang(saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0 ? 'es' : 'en'));
-// Cómo sumás: las fuentes se prenden de a una y el total cuenta hasta el resultado del día. Después vuelve a empezar.
-(function () {
-  var rows = [].slice.call(document.querySelectorAll('.score .rows li'));
-  var out = document.querySelector('.js-total');
-  var shown = 0;
-  function paint(n) { out.textContent = n < 0 ? '−' + -n : n; }
-  function countTo(to) {
-    var from = shown, t0 = performance.now();
-    shown = to;
-    (function tick(t) {
-      var k = Math.min(1, (t - t0) / 500);
-      paint(Math.round(from + (to - from) * k));
-      if (k < 1) requestAnimationFrame(tick);
-    })(t0);
-  }
-  var sum = rows.reduce(function (a, r) { return a + Number(r.dataset.v); }, 0);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    rows.forEach(function (r) { r.classList.add('on'); });
-    return paint(sum);
-  }
-  function run() {
-    rows.forEach(function (r) { r.classList.remove('on'); });
-    countTo(0);
-    var total = 0;
-    rows.forEach(function (r, i) {
-      setTimeout(function () {
-        r.classList.add('on');
-        total += Number(r.dataset.v);
-        countTo(total);
-      }, 900 + i * 1000);
-    });
-    setTimeout(run, 900 + rows.length * 1000 + 3500);
-  }
-  run();
-})();
-// Tu semana: los días se llenan de lunes a domingo y la racha sube con cada uno.
-(function () {
-  var bars = [].slice.call(document.querySelectorAll('.js-bars .bar'));
-  var out = document.querySelector('.js-streak');
-  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function run() {
-    bars.forEach(function (b) { b.classList.remove('on'); });
-    out.textContent = 7;
-    bars.forEach(function (b, i) {
-      setTimeout(function () { b.classList.add('on'); out.textContent = 8 + i; }, still ? 0 : 800 + i * 600);
-    });
-    if (!still) setTimeout(run, 800 + bars.length * 600 + 4000);
-  }
-  run();
-})();
-
-// IRL en tres pasos, como carrusel: avanza solo y se puede ir y volver con las flechas, los puntos o deslizando.
-// Como en la app: si llegan a 2 h juntos, lo bloqueado vale doble; cada desbloqueo pone 5 en el pozo (Juli una vez,
-// Tomi dos) y el pozo se reparte según lo sumado. Caro llega media hora tarde: suma menos y se lleva menos.
-(function () {
-  var board = document.querySelector('.js-irl');
-  var rows = [].slice.call(board.querySelectorAll('.irl-rows li'));
-  var caption = board.querySelector('.js-caption');
-  var stepNo = board.querySelector('.js-stepno');
-  var clock = board.querySelector('.js-clock');
-  var pot = board.querySelector('.js-pot');
-  var potN = board.querySelector('.js-pot-n');
-  var dots = [].slice.call(board.querySelectorAll('.js-dots button'));
-  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var CAPTIONS = {
-    en: ['Get together and lock your phones.', 'Reach 2 h together and it all counts double. Every unlock puts 5 in the pot.', 'You made it. The pot is split: score more, take more.'],
-    es: ['Se juntan y bloquean los celus.', 'Si llegan a 2 h juntos, todo vale doble. Cada desbloqueo pone 5 en el pozo.', 'Lo lograron. El pozo se reparte: el que más sumó, más se lleva.']
-  };
-  var BLOCKS = 4, PER_BLOCK = 2, FINE = 5, STEPS = 3; // 2 h juntos: cada media hora todos suman 2
-  var current = 0, timer, timers = [];
-  function es() { return document.documentElement.lang === 'es'; }
-  function later(f, ms) { timers.push(setTimeout(f, still ? 0 : ms)); }
-  function swap(el, text) {
-    if (el.textContent === text) return;
-    el.textContent = text;
-    el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
-  }
-  function status(r, en, sp) { r.querySelector('.js-status').textContent = es() ? sp : en; }
-  function unlocks(r) { return +(r.dataset.unlocks || 0); }
-  function fines(r, n) { var f = []; for (var k = 0; k < (n === undefined ? unlocks(r) : n); k++) f.push('−' + FINE); return f; }
-  function times(n) { return es() ? (n === 1 ? '1 vez' : n + ' veces') : (n === 1 ? 'once' : n + ' times'); }
-  function potTo(v) { potN.innerHTML = '<span class="pop">' + v + '</span>'; }
-  function late(r) { return 'late' in r.dataset; }
-  // Lo bloqueado, ya doblado por llegar a las 2 h.
-  function dbl(r) { return '+' + (late(r) ? BLOCKS - 1 : BLOCKS) * PER_BLOCK * 2; }
-  // La cuenta de la derecha: «+16», «+16 −5», «+16 −5 +4». El último término entra con un golpe.
-  function terms(r, list) {
-    var cell = r.lastElementChild;
-    var html = list.map(function (t, i) { return i === list.length - 1 ? '<span class="pop">' + t + '</span>' : t; }).join(' ');
-    if (cell.textContent !== list.join(' ')) cell.innerHTML = html;
-    r.dataset.total = list.reduce(function (a, t) { return a + Number(t.replace('−', '-')); }, 0);
-  }
-  function hm(min) { return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
-  function setClock(min) { clock.textContent = min === null ? '' : '· ' + hm(min) + (es() ? ' juntos' : ' together'); }
-  function lateNote(r) { return late(r) ? [' · arrived late', ' · llegó más tarde'] : ['', '']; }
-  // El podio: ordena por lo sumado y cada fila se desliza a su puesto (FLIP).
-  function podium(on) {
-    var before = rows.map(function (r) { return r.getBoundingClientRect().top; });
-    var sorted = rows.slice().sort(function (a, b) { return b.dataset.total - a.dataset.total; });
-    rows.forEach(function (r) {
-      var i = sorted.indexOf(r);
-      r.style.order = on ? i : '';
-      r.firstElementChild.textContent = on ? (i + 1) + 'º' : '';
-      r.classList.toggle('top', on && i < 3);
-    });
-    if (still) return;
-    rows.forEach(function (r, i) {
-      var dy = before[i] - r.getBoundingClientRect().top;
-      if (dy) r.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    });
-  }
-  function render(n) {
-    timers.forEach(clearTimeout); timers = [];
-    swap(stepNo, '0' + (n + 1) + ' / 03');
-    swap(caption, CAPTIONS[es() ? 'es' : 'en'][n]);
-    dots.forEach(function (d, i) { d.setAttribute('aria-current', i === n); });
-    board.classList.toggle('podium', n === 2);
-    pot.classList.toggle('on', n >= 1);
-    setClock(n === 0 ? null : n === 1 ? 0 : BLOCKS * 30);
-    rows.forEach(function (r) {
-      r.classList.add('on');
-      r.classList.remove('paid');
-      status(r, 'locked', 'bloqueado');
-      terms(r, []);
-    });
-    podium(false);
-    if (n === 0) {
-      rows.forEach(function (r, i) {
-        r.classList.remove('on'); status(r, 'phone in hand', 'con el celu en la mano');
-        if (late(r)) return status(r, 'not here yet', 'todavía no llegó');
-        later(function () { r.classList.add('on'); status(r, 'locked', 'bloqueado'); }, 300 + i * 350);
-      });
-    } else if (n === 1) {
-      potTo(0);
-      rows.filter(late).forEach(function (r) { r.classList.remove('on'); status(r, 'not here yet', 'todavía no llegó'); });
-      for (var b = 1; b <= BLOCKS; b++) (function (b) {
-        later(function () {
-          setClock(b * 30);
-          rows.forEach(function (r) {
-            if (!late(r)) return terms(r, ['+' + b * PER_BLOCK]);
-            // Llega a la media hora: desde ahí suma como los demás.
-            if (b === 1) { r.classList.add('on'); status(r, 'arrived late', 'llegó más tarde'); }
-            else terms(r, ['+' + (b - 1) * PER_BLOCK]);
-          });
-        }, b * 750);
-      })(b);
-      // A las 2 h: todo vale doble.
-      later(function () {
-        rows.forEach(function (r) {
-          terms(r, [dbl(r)]);
-          var l = lateNote(r);
-          status(r, 'counts double' + l[0], 'vale doble' + l[1]);
-        });
-      }, BLOCKS * 750 + 700);
-      // Después, los desbloqueos de a uno: −5 en su cuenta y +5 en el pozo.
-      var pot5 = 0, k = 0;
-      rows.forEach(function (r) {
-        for (var u = 1; u <= unlocks(r); u++) (function (u) {
-          later(function () {
-            terms(r, [dbl(r)].concat(fines(r, u)));
-            status(r, 'unlocked ' + times(u), 'desbloqueó ' + times(u));
-            r.classList.add('paid');
-            potTo(pot5 += FINE);
-          }, BLOCKS * 750 + 1900 + k++ * 800);
-        })(u);
-      });
-    } else {
-      potTo(rows.reduce(function (a, r) { return a + unlocks(r) * FINE; }, 0));
-      rows.forEach(function (r) {
-        terms(r, [dbl(r)].concat(fines(r)));
-        if (unlocks(r)) status(r, 'unlocked ' + times(unlocks(r)), 'desbloqueó ' + times(unlocks(r)));
-      });
-      later(function () {
-        rows.forEach(function (r) {
-          terms(r, [dbl(r)].concat(fines(r), '+' + r.dataset.share));
-          var u = unlocks(r);
-          status(r, (u ? 'unlocked ' + times(u) + ' · ' : '') + '+' + r.dataset.share + ' from the pot',
-            (u ? 'desbloqueó ' + times(u) + ' · ' : '') + '+' + r.dataset.share + ' del pozo');
-        });
-        podium(true);
-      }, 900);
-    }
-    current = n;
-    clearTimeout(timer);
-    if (!still) timer = setTimeout(function () { render((current + 1) % STEPS); }, [3200, 8400, 6500][n]);
-  }
-  function go(d) { render((current + d + STEPS) % STEPS); }
-  board.querySelector('.js-prev').addEventListener('click', function () { go(-1); });
-  board.querySelector('.js-next').addEventListener('click', function () { go(1); });
-  dots.forEach(function (d, i) { d.addEventListener('click', function () { render(i); }); });
-  var x0 = null;
-  board.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
-  board.addEventListener('pointerup', function (e) {
-    if (x0 !== null && Math.abs(e.clientX - x0) > 40) go(e.clientX < x0 ? 1 : -1);
-    x0 = null;
-  });
-  render(still ? 2 : 0);
-})();
-
-// Compartí tu semana: las cuatro tarjetas pasan solas; tocar un nombre muestra esa.
-(function () {
-  var cards = [].slice.call(document.querySelectorAll('.js-cards .card'));
-  var buttons = [].slice.call(document.querySelectorAll('.js-picker button'));
-  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var current = 0, timer;
-  function show(i) {
-    cards.forEach(function (c, j) {
-      c.classList.toggle('out', j === current && j !== i);
-      c.classList.toggle('on', j === i);
-    });
-    buttons.forEach(function (b, j) { b.setAttribute('aria-pressed', j === i); });
-    current = i;
-    clearTimeout(timer);
-    if (!still) timer = setTimeout(function () { show((current + 1) % cards.length); }, 3500);
-  }
-  buttons.forEach(function (b, i) { b.addEventListener('click', function () { show(i); }); });
-  show(0);
-})();
 </script>
 </body>
 </html>
