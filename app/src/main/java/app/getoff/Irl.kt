@@ -126,7 +126,9 @@ internal fun Ronda(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
     val group = s.groups.firstOrNull { it.id == selected }
     // Por qué falló el último escaneo. Se borra al cambiar de paso.
     var notice by remember { mutableStateOf<String?>(null) }
-    fun go(next: Step) { step = next; notice = null }
+    // Llegué tarde y la encontré cerrándose: esa conexión sigue para mandar mi código, no se abre otra.
+    var handed by remember { mutableStateOf<Near?>(null) }
+    fun go(next: Step) { step = next; notice = null; if (next !is Step.Guest) handed = null }
     val haptic = LocalHapticFeedback.current
     fun member(gid: String, from: Long, to: Long, since: Long = from, then: (Member) -> Unit) = scope.launch {
         then(withContext(Dispatchers.Default) { myMember(ctx, store, gid, from, to, since) })
@@ -265,13 +267,22 @@ internal fun Ronda(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
         else -> null
     }
     var attempt by remember { mutableIntStateOf(0) }
+    var link: Near? = null
     val onClosing by rememberUpdatedState { sala: Sala ->
         join(sala, near = true)
+        handed = link
         store.group(sala.ronda).juntada?.let { end(sala.ronda, null, it) }
         Unit
     }
     val onCode by rememberUpdatedState { raw: String -> onScanned(raw, near = true) }
-    val link = remember(role, near, attempt) { if (near && role != null) Near(ctx, role, { onClosing(it) }) { onCode(it) } else null }
+    link = remember(role, near, attempt, handed) {
+        val h = handed
+        when {
+            h != null && (role !is NearRole.Guest || h.handoff(role)) -> h // mientras se arma mi código, la conexión espera
+            near && role != null -> Near(ctx, role, { onClosing(it) }) { onCode(it) }
+            else -> null
+        }
+    }
     DisposableEffect(link) {
         link?.start()
         onDispose { link?.stop() }

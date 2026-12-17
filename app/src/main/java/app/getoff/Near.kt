@@ -105,7 +105,7 @@ internal sealed interface NearRole {
  * Un extremo de la conexión, al sumarse y al cerrar.
  * [onText] recibe lo mismo que daría escanear el QR del otro. Todo corre en el hilo principal.
  */
-internal class Near(private val ctx: Context, private val role: NearRole,
+internal class Near(private val ctx: Context, private var role: NearRole,
     /** Llegué tarde y encontré la juntada cerrándose: todavía falta mandar mi código. */
     private val onClosing: (Sala) -> Unit, private val onText: (String) -> Unit) {
     private class Peer(val token: ByteArray, val secret: String?) {
@@ -185,13 +185,13 @@ internal class Near(private val ctx: Context, private val role: NearRole,
 
     private val discovery = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
-            val secret = when (role) {
+            val secret = when (val role = role) {
                 is NearRole.Guest -> role.mine.nonce.takeIf { info.endpointName.startsWith(nearTag(it)) }
                 is NearRole.Seek -> nearGroup(info.endpointName, role.groups, nearSeen, closing = false)
                     ?: nearGroup(info.endpointName, role.arrived, nearSeen, closing = true)
                 is NearRole.Host -> null
             } ?: return
-            closingNames[id] = role is NearRole.Seek && nearGroup(info.endpointName, role.groups, nearSeen, closing = false) == null
+            closingNames[id] = (role as? NearRole.Seek)?.let { nearGroup(info.endpointName, it.groups, nearSeen, closing = false) == null } == true
             // El que recién falló va al final: puede ser un anuncio viejo y tapar al bueno.
             if (id == lastFailed) handler.postDelayed({ request(id, secret) }, RETRY_MS) else request(id, secret)
         }
@@ -259,7 +259,20 @@ internal class Near(private val ctx: Context, private val role: NearRole,
         if (host != null) {
             client.sendPayload(id, payload(nearProof(secret, p.token, host = true)))
             if (secret == host.sala.ronda) client.sendPayload(id, payload(encode(host.sala)))
-        } else if (role is NearRole.Guest) sendMine(id, role.mine)
+        } else (role as? NearRole.Guest)?.let { sendMine(id, it.mine) }
+    }
+
+    /**
+     * Llegué tarde y la encontré cerrándose: sigo por la misma conexión como invitado y mando mi código ahí. Sin esto
+     * habría que cortar y volver a conectar. False si ya no hay conexión: entonces se arranca otra.
+     */
+    fun handoff(guest: NearRole.Guest): Boolean {
+        val id = target?.first ?: return false
+        if (stopped || role !is NearRole.Seek || peers[id]?.trusted != true) return false
+        log("sigo como invitado")
+        role = guest
+        sendMine(id, guest.mine)
+        return true
     }
 
     private fun sendMine(id: String, m: Mine) {
@@ -275,7 +288,7 @@ internal class Near(private val ctx: Context, private val role: NearRole,
             if (stopped) return
             if (!p.trusted) return trust(id, p, text)
             val code = decode(text)
-            when (role) {
+            when (val role = role) {
                 is NearRole.Seek -> {
                     if (code !is Sala || code.ronda != p.secret) return
                     log("llegó la juntada")
