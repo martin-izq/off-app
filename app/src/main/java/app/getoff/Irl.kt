@@ -718,7 +718,10 @@ private fun Juntada(
     // Con este celu solo se sabe lo propio: la meta avanza con lo que estuve bloqueado. Al cerrar se cruza con los demás.
     val lockedMin = (locks.sumOf { it.last - it.first } / 60_000).toInt()
     val goalMin = (GROUP_GOAL_MS / 60_000).toInt()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+    // Va dentro de la pantalla de IRL, que se desplaza: con un alto mínimo, lo de cerrar queda abajo de todo.
+    val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 140).dp
+    Column(Modifier.fillMaxWidth().heightIn(min = tall), verticalArrangement = Arrangement.SpaceBetween) {
+      Column {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = t("Volver al grupo", "Back to the group"), onClick = onBack),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -754,7 +757,8 @@ private fun Juntada(
             color = Accent, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 20.dp))
         inside?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp)) }
         notice?.let { Notice(it) }
-        Spacer(Modifier.height(48.dp))
+      }
+      Column(Modifier.padding(top = 40.dp)) {
         // Ya le mostré mi código al anfitrión: solo falta su código final.
         if (g.pending?.mine?.nonce == j.nonce) {
             PrimaryButton(t("Escanear el código final", "Scan the final code"), onClick = onScanFinal)
@@ -768,7 +772,7 @@ private fun Juntada(
             if (j.mine) TextAction(t("Mostrar el código para que se sume alguien", "Show the code so someone can join"), onShowCode)
         }
         TextAction(t("Cancelar la juntada", "Cancel the hangout"), onCancel)
-        Spacer(Modifier.height(12.dp))
+      }
     }
 }
 
