@@ -67,7 +67,7 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
     // En diciembre (y hasta el 15 de enero): el año entero, para compartir.
     wrappedYear(today)?.let { year ->
         Row(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sand)
-            .clickable(role = Role.Button) { shareCard(ctx, yearCard(s, year)) }.padding(horizontal = 16.dp, vertical = 14.dp),
+            .clickable(role = Role.Button) { show(Sheet.Wrapped(year)) }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             OffMark(20.sp, Bg)
             Text(t("Tu $year off ya está listo", "Your $year off is ready"), color = Bg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,

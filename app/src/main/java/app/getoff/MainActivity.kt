@@ -207,6 +207,14 @@ internal fun Home(s: Snapshot, startTab: Int, onChanged: () -> Unit) {
         SessionScreen(start, minutes, onEnd = onChanged) { cancelSession(ctx); onChanged() }
         return
     }
+    (sheet as? Sheet.Wrapped)?.let { open ->
+        val ctx = LocalContext.current
+        val w = remember(s, open.year) { s.wrapped(open.year) }
+        if (w != null) {
+            Stories(w, onShare = { shareCard(ctx, yearCard(w)) }) { sheet = null }
+            return
+        }
+    }
 
     // El modo mesa de IRL es negro y sin pestañas: lo que hay que hacer es dejar el celu.
     var night by remember { mutableStateOf(false) }

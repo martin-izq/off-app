@@ -82,6 +82,8 @@ sealed interface Sheet {
     data class Meeting(val f: Final) : Sheet
     data class Day(val date: LocalDate) : Sheet
     data class ShareWeek(val monday: LocalDate) : Sheet
+    /** «Tu año off»: no es una hoja, ocupa toda la pantalla. */
+    data class Wrapped(val year: Int) : Sheet
 }
 
 enum class Kind { LOCKED, MOVE, SOCIAL }
@@ -100,6 +102,7 @@ fun SheetContent(sheet: Sheet, s: Snapshot, open: (Sheet?) -> Unit, onChanged: (
             is Sheet.Meeting -> MeetingSheet(sheet.f, s.myId)
             is Sheet.Day -> DaySheet(sheet.date, s)
             is Sheet.ShareWeek -> ShareWeekSheet(s, sheet.monday)
+            is Sheet.Wrapped -> {}
         }
     }
 

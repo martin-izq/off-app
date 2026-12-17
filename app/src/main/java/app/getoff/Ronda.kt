@@ -141,6 +141,9 @@ const val GROUP_GOAL_MS = 2 * 3_600_000L
 fun togetherMs(f: Final): Long =
     if (f.from == 0L) 0 else allLocked(f.members.sortedBy { it.id }.map { it.lockedForAll(f.from) }, f.from, f.to).sumOf { it.last - it.first }
 
+/** La figura de una juntada: no desbloqueó nunca y es quien más se llevó. Null si fue de a uno o todos desbloquearon. */
+fun star(rows: List<Outcome>): Outcome? = rows.filter { it.fine == 0 }.maxByOrNull { it.delta }?.takeIf { rows.size > 1 }
+
 /** Lo que le toca a cada uno al saldar: bonus de juntada, multa y su parte del pozo. */
 data class Outcome(val id: String, val name: String, val bonus: Int, val fine: Int, val share: Int) {
     val delta get() = bonus - fine + share

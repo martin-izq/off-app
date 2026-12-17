@@ -42,7 +42,7 @@ fun potCard(f: Final, group: String, me: String): ShareCard {
     return ShareCard(
         t("$group · cuenta saldada", "$group · settled up"),
         if (together) duration(((f.to - f.from) / 60_000).toInt()) else "$pot",
-        if (together) t("juntos, celus boca abajo", "together, phones face down") else t("puntos en el pozo", "points in the pot"),
+        if (together) t("juntos, celus bloqueados", "together, phones locked") else t("puntos en el pozo", "points in the pot"),
         rows.take(5),
     )
 }
@@ -54,20 +54,8 @@ fun wrappedYear(today: LocalDate): Int? = when {
     else -> null
 }
 
-fun yearCard(s: Snapshot, year: Int): ShareCard {
-    val days = s.days.filter { it.date.year == year }
-    val irl = s.rondaLedger.filter { it.date.year == year }.sumOf { it.amount }
-    val meetings = s.groups.sumOf { g -> g.meetings.count { it.to.date().year == year } }
-    val steps = days.sumOf { it.steps }
-    val rows = buildList {
-        add(t("Puntos", "Points") to thousands(days.sumOf { it.total } + irl))
-        add(t("Días con la meta", "Days on goal") to "${days.count { it.met }}")
-        add(t("Mejor racha", "Best streak") to "${bestStreak(days.map(s::kept))}")
-        if (steps > 0) add(t("Pasos con el celu bloqueado", "Steps with my phone locked") to thousands(steps))
-        if (meetings > 0) add(t("Encuentros IRL", "IRL meetups") to "$meetings")
-    }
-    return ShareCard(t("Mi $year off", "My $year off"), offTime(days), t("con el celu bloqueado", "with my phone locked"), rows)
-}
+/** La tarjeta del final de «Tu año off»: lo mismo que las historias, en una imagen. */
+fun yearCard(w: Wrapped) = ShareCard(t("Mi ${w.year} off", "My ${w.year} off"), hoursText(w.lockedMin), t("con el celu bloqueado", "with my phone locked"), w.summary())
 
 internal const val W = 1080
 internal const val H = 1920

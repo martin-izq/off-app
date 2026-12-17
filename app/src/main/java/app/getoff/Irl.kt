@@ -812,7 +812,7 @@ private fun RondaDone(st: Step.Done, me: String, groupName: String, open: (Sheet
     } else Text(t("Cuenta saldada", "Settled up"), color = Sand, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, modifier = Modifier.padding(top = 12.dp))
 
     // La figura: no lo tocó y es quien más se llevó. El que más lo agarró: quien más puso por desbloquear.
-    val star = rows.filter { it.fine == 0 }.maxByOrNull { it.delta }?.takeIf { rows.size > 1 }
+    val star = star(rows)
     val worst = rows.filter { it.fine > 0 }.maxByOrNull { it.fine }
     if (star != null || worst != null) Row(Modifier.padding(top = 24.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         star?.let { Award(t("La figura", "The star"), it.name, t("Ni lo tocó", "Didn't touch it"), dark = true) }

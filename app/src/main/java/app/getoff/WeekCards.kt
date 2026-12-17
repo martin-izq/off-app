@@ -155,7 +155,7 @@ private fun number(cv: Canvas, ink: Pens, w: WeekStats) {
     val bigP = ink.sans(560f, INK, 700, -0.075f).fit(big, 700f)
     cv.drawText(big, m - 12f, 960f, bigP)
     cv.drawText(unit, m + bigP.measureText(big) - 16f, 960f, ink.sans(180f, ORANGE, 600, -0.04f))
-    cv.drawText(t("con el celu boca abajo", "with my phone face down"), m, 1066f, ink.sans(64f, INK, 500, -0.02f))
+    cv.drawText(t("con el celu bloqueado", "with my phone locked"), m, 1066f, ink.sans(64f, INK, 500, -0.02f))
 
     // Barras de lunes a domingo.
     val gap = 20f
