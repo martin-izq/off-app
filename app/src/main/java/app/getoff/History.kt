@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,8 +69,7 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
         Row(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sand)
             .clickable(role = Role.Button) { shareCard(ctx, yearCard(s, year)) }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("off", color = Bg, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-            Text(".", color = Accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            OffMark(20.sp, Bg)
             Text(t("Tu $year off ya está listo", "Your $year off is ready"), color = Bg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).padding(start = 12.dp))
             LineIcon(LineIcons.NEXT, Bg, "", 18.dp)
@@ -109,7 +109,8 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
     val top = maxOf(dates.maxOf(::total), goal)
     val ink = Sand
     Box(Modifier.padding(top = 24.dp)) {
-        Row(Modifier.fillMaxWidth().drawWithContent {
+        // Alto fijo: número arriba (22), barra más alta y letra abajo (24). Así la raya cae a la altura de la meta.
+        Row(Modifier.fillMaxWidth().height((22 + BAR_DP + 24).dp).drawWithContent {
             drawContent()
             val y = size.height - (24 + BAR_DP * goal / top).dp.toPx() // 24: la letra del día
             drawLine(ink.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
@@ -117,9 +118,9 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
             dates.forEachIndexed { i, date ->
                 val n = total(date)
                 val day = byDate[date]
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                     .then(if (day == null) Modifier else Modifier.clickable(onClickLabel = t("Ver día", "See day")) { show(Sheet.Day(date)) }),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Text(if (day == null) "" else "$n", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
                     Box(Modifier.fillMaxWidth().height((BAR_DP * n.coerceAtLeast(0) / top).coerceAtLeast(4).dp).clip(RoundedCornerShape(8.dp))
                         .background(if (day?.met == true) Accent else if (day == null) Line else Dim))

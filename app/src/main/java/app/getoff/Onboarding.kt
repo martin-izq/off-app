@@ -148,11 +148,7 @@ internal fun Onboarding(access: Boolean, onDone: (tab: Int) -> Unit) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 when (page) {
                     0 -> {
-                        Text(buildAnnotatedString {
-                            append("off")
-                            withStyle(SpanStyle(color = Accent)) { append(".") }
-                        }, color = Sand, fontSize = 128.sp, lineHeight = 128.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-7).sp,
-                            modifier = Modifier.padding(top = 24.dp).semantics { contentDescription = "off." })
+                        OffMark(128.sp, Sand, Modifier.padding(top = 24.dp))
                         Text(t("La vida pasa off.", "Life happens off."), color = Sand, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
                             letterSpacing = (-1).sp, modifier = Modifier.padding(top = 20.dp, bottom = 28.dp))
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Card).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -32,7 +32,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -183,11 +184,25 @@ internal fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier.then(if (toggle == null) Modifier else Modifier.clickable(
         interactionSource = null, indication = null, role = Role.Button,
         onClickLabel = if (dark) t("Prender la luz", "Lights on") else t("Apagar la luz", "Lights off"),
-    ) { toggle(dot) })) {
-        Text("off", color = Sand, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
-        Text(".", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.onGloballyPositioned { dot = it.boundsInRoot().center })
-    }
+    ) { toggle(dot) })) { OffMark(24.sp, Sand) { dot = it } }
+}
+
+/** «off.» con el punto redondo, en acento: el punto de Geist es cuadrado. `onDot`: dónde quedó el punto, en la raíz. */
+@Composable
+internal fun OffMark(size: androidx.compose.ui.unit.TextUnit, ink: Color, modifier: Modifier = Modifier, onDot: (Offset) -> Unit = {}) {
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val r = size * 0.1f
+    fun center(l: androidx.compose.ui.text.TextLayoutResult, px: Float) = Offset(l.getLineRight(0) + px * 1.3f, l.firstBaseline - px)
+    Text("off", color = ink, fontSize = size, lineHeight = size, fontWeight = FontWeight.ExtraBold, letterSpacing = size * -0.05f,
+        onTextLayout = { layout = it },
+        modifier = modifier.semantics { contentDescription = "off." }
+            .drawWithContent {
+                drawContent()
+                val px = r.toPx()
+                layout?.let { drawCircle(Accent, px, center(it, px)) }
+            }
+            .onGloballyPositioned { c -> layout?.let { l -> onDot(c.positionInRoot() + Offset(l.getLineRight(0), l.firstBaseline)) } }
+            .padding(end = with(androidx.compose.ui.platform.LocalDensity.current) { (r * 2.6f).toDp() }))
 }
 
 private fun ring(x: Double, y: Double, r: Double) = "M${x - r} ${y}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
