@@ -128,15 +128,14 @@ html[data-theme=dark] .s-nav>span:first-child{color:#F2F2EE}
 
 /* 1. Portada */
 .hero{padding:clamp(48px,8vw,104px) 0 clamp(72px,10vw,128px)}
-.hero h1{grid-column:1/-1}
-.hero .copy{align-self:end}
+/* Texto y pantalla de Hoy a la misma altura: el titular va dentro de la columna del texto. */
 .hero .lede{margin-top:28px;max-width:20em}
 .hero .cta{margin-top:40px}
 .hero .shot{justify-self:center}
 @media (min-width:900px){
-  .hero .copy{grid-column:1/8}
-  .hero .shot{grid-column:9/13;justify-self:end;margin-top:-8px}
-  .hero h1{grid-column:1/13;margin-bottom:8px}
+  .hero .copy{grid-column:1/8;align-self:center}
+  .hero .shot{grid-column:9/13;justify-self:end}
+  .hero h1{font-size:clamp(72px,8.4vw,120px)}
 }
 
 /* 2. Cómo funciona: una lista con filetes, como las filas de Hoy. */
@@ -227,8 +226,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <main>
 <!-- #download: el link que comparte la app abre acá, con el botón de descarga a la vista. -->
 <section class="hero" id="download"><div class="wrap grid">
-<h1 data-i18n="h1">Life happens off<span class="dot">.</span></h1>
 <div class="copy">
+<h1 data-i18n="h1">Life happens off<span class="dot">.</span></h1>
 <p class="lede" data-i18n="lead">Put your phone down. Score points.</p>
 <div class="cta"><a class="btn" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="download">Download for Android</span></a></div>
 <p class="meta" data-i18n="under">Free · Android 9+ · <a href="#faq">How to install it</a></p>
