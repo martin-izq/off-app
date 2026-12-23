@@ -14,14 +14,10 @@
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
-    <!-- Cerrar la juntada por conexión cercana. Solo Android 13 o más: antes pediría ubicación, y ahí queda el QR. -->
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" android:minSdkVersion="33" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" android:minSdkVersion="33" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:minSdkVersion="33" android:usesPermissionFlags="neverForLocation" />
-    <!-- Google los documenta solo hasta Android 12, pero sin ellos Nearby no arranca en Android 16 (error 8032). No se le preguntan a nadie. -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:minSdkVersion="33" android:usesPermissionFlags="neverForLocation" />
+    <!-- Ver a la gente cercana en un switch off. Desde Android 12: antes pediría ubicación, y ahí queda el QR. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" android:minSdkVersion="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:minSdkVersion="31" android:usesPermissionFlags="neverForLocation" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- Android 13 o menos: Health Connect es una app aparte. -->
     <queries>
@@ -62,7 +58,7 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
-        <!-- Las tarjetas para compartir (semana, pozo, año). -->
+        <!-- Las tarjetas para compartir (semana, ranking, año). -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.share"

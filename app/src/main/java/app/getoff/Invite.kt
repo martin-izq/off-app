@@ -7,7 +7,7 @@ import com.android.installreferrer.api.InstallReferrerStateListener
 import java.net.URLDecoder
 
 // Invitar a quien todavía no tiene Off: un link a la landing, que baja el APK. Al grupo entra
-// escaneando el código en persona. Sin servidor: el pozo se sigue saldando en persona.
+// escaneando el código en persona.
 // ponytail: el referrer de Play (checkInvite) quedó para cuando la app esté en Play; con APK nunca llega.
 
 data class Invite(val group: Group, val host: String)
@@ -27,8 +27,8 @@ fun parseInvite(referrer: String): Invite? {
 /** Abre el menú de compartir (WhatsApp y los demás) con el link de invitación al grupo. */
 fun shareInvite(ctx: Context, i: Invite) {
     val text = t(
-        "Sumemos puntos con Off en «${i.group.name}»: el que desbloquea, paga. Bajala y cuando nos juntemos escaneás mi código: ",
-        "Let's score points with Off in “${i.group.name}”: whoever unlocks pays. Get it, and when we meet you scan my code: ",
+        "Hagamos un switch off con «${i.group.name}»: dejamos los celus y suma más quien más aguanta. Bajá Off y cuando nos juntemos escaneás mi código: ",
+        "Let's do a switch off with “${i.group.name}”: phones down, and whoever holds out longest scores most. Get Off, and when we meet you scan my code: ",
     ) + DOWNLOAD_URL
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     ctx.startActivity(Intent.createChooser(send, t("Invitar a «${i.group.name}»", "Invite to “${i.group.name}”")))

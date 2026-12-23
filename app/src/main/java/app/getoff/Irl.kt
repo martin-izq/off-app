@@ -1,50 +1,59 @@
 package app.getoff
 
-import androidx.compose.runtime.DisposableEffect
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -52,256 +61,232 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.journeyapps.barcodescanner.BarcodeCallback
-import com.journeyapps.barcodescanner.DecoratedBarcodeView
-import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
 
 // ---------- IRL ----------
 
-/** En qué paso de IRL está este celu. */
+/** En qué pantalla de IRL está este celu. */
 internal sealed interface Step {
     data object Home : Step
+    data class InGroup(val g: Group) : Step
+    data object MyRanking : Step
     data object NewGroup : Step
-    /** Quien arranca la juntada muestra su código para que se sumen. `fresh`: recién arrancada (cancelar la borra). */
-    data class Start(val sala: Sala, val fresh: Boolean) : Step
-    /** Terminar, paso 1 del anfitrión: escanea el código de cada uno. */
-    data class Host(val j: Juntada, val group: String, val to: Long, val me: Member, val others: List<Member> = emptyList()) : Step
-    /** Terminar, paso 2 del anfitrión: muestra el código final. `me` null: es uno ya saldado que se muestra de nuevo. */
-    data class HostFinal(val final: Final, val me: Member?) : Step
-    /** Terminar, invitado: muestra su código y después escanea el final. */
-    data class Guest(val nonce: String, val host: String, val me: Member) : Step
-    /** Resultado de saldar: el código final si salió bien, o el error. */
-    data class Done(val final: Final?, val error: String?) : Step
+    data class Inviting(val g: Group) : Step
+    data class Entered(val g: Group) : Step
+    /** Falta el nombre: se pide una vez, la primera que hace falta. */
+    data class Name(val then: () -> Unit) : Step
+    /** Quiénes están, antes de empezar. El switch off ya tiene id, para que el QR sirva. */
+    data class Starting(val id: String, val group: Group?) : Step
+    data class NewPerson(val id: String, val group: Group?, val from: Long, val back: Step) : Step
+    data object Live : Step
+    /** Cerrando: lo mío queda contado hasta `to`. */
+    data class Closing(val to: Long, val me: Player) : Step
+    /** Lo mismo que el cierre cercano, por QR. */
+    data class PassQr(val c: Closing) : Step
+    data class WhenLeft(val locks: List<LongRange>, val now: Long) : Step
+    data class Result(val id: String) : Step
 }
+
+/** Las hojas de abajo que son solo de IRL. */
+private enum class Ask { WHO, GROUP, ADD }
 
 internal fun minuteNow() = System.currentTimeMillis() / 60_000 * 60_000
 internal fun newCode() = java.util.UUID.randomUUID().toString().take(8)
 
-private fun times(n: Int) = t(if (n == 1) "1 vez" else "$n veces", if (n == 1) "once" else "$n times")
-private val OLD_CODE get() = t("Ese código es de otra versión de Off. Actualicen la app y vuelvan a escanear.", "That code is from another version of Off. Update the app and scan again.")
-private val NOT_OFF get() = t("Ese código no es de off.", "That code isn't from off.")
-private val OTHER get() = t("Ese código es de otra juntada.", "That code is from another hangout.")
-private val OWN get() = t("Ese es tu propio código.", "That's your own code.")
-private fun notFinal(host: String) = t("Ese no es el código final. Esperá a que $host lo muestre.", "That's not the final code. Wait for $host to show it.")
-private fun hostName(host: String) = host.ifEmpty { t("quien la arrancó", "whoever started it") }
+/** Después de este rato sin nadie cerca, se pregunta cuándo se fue. */
+private const val FORGOTTEN_MS = 12 * 3_600_000L
 
-private fun Long.date() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
-private fun Long.clock() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+private fun Long.zoned() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault())
+private fun hhmm(min: Int) = "${min / 60}:${"%02d".format(min % 60)}"
+internal fun ordinal(n: Int) = if (isEs) "$n.º" else "$n" + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
+private fun people(n: Int) = t(if (n == 1) "1 persona" else "$n personas", if (n == 1) "1 person" else "$n people")
+private fun joinNames(names: List<String>) = if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString(", ") + t(" y ", " and ") + names.last()
+private fun title(group: String) = if (group.isEmpty()) t("Switch off sin grupo", "Switch off, no group") else t("Switch off de $group", "$group switch off")
+internal fun SwitchOff.title() = title(groupName)
+private fun Active.title() = title(group?.name.orEmpty())
+/** «diciembre», y con el año si no es este. */
+private fun YearMonth.label() = format(DateTimeFormatter.ofPattern(if (year == YearMonth.now().year) "LLLL" else "LLLL yyyy", loc)).let { if (isEs) it.lowercase(loc) else it }
 
+/** Se deja la pantalla de IRL: si hay un switch off en curso, queda el anuncio para que alguien se sume. */
+internal fun restAir(ctx: Context) = Store(ctx).let { st -> st.active?.let { Air.hold(ctx, it.announce(st.myId)) } ?: Air.stop() }
+
+/** Ya se pidió el permiso en esta apertura de la app. */
+private var askedAir = false
+
+/** `live`: abrir directo en el switch off en curso. `full`: pantallas sin pestañas. */
 @Composable
-internal fun Ronda(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
+internal fun IrlTab(s: Snapshot, live: Boolean, full: (Boolean) -> Unit, open: (Sheet) -> Unit, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     val scope = rememberCoroutineScope()
-    var step by remember { mutableStateOf<Step>(Step.Home) }
-    // Grupo abierto. Null: la lista de grupos.
-    var selected by remember { mutableStateOf<String?>(null) }
-    val group = s.groups.firstOrNull { it.id == selected }
-    // Por qué falló el último escaneo. Se borra al cambiar de paso.
-    var notice by remember { mutableStateOf<String?>(null) }
-    // Llegué tarde y la encontré cerrándose: esa conexión sigue para mandar mi código, no se abre otra.
-    var handed by remember { mutableStateOf<Near?>(null) }
-    fun go(next: Step) { step = next; notice = null; if (next !is Step.Guest) handed = null }
-    val haptic = LocalHapticFeedback.current
-    fun member(gid: String, from: Long, to: Long, since: Long = from, then: (Member) -> Unit) = scope.launch {
-        then(withContext(Dispatchers.Default) { myMember(ctx, store, gid, from, to, since) })
-    }
-    fun finish(f: Final, me: Member) {
-        selected = f.ronda
-        val error = applyFinal(store, f, me)
-        go(Step.Done(f.takeIf { error == null }, error))
-        onChanged()
-    }
-    // Conexión cercana para el cierre: se pide al entrar a la juntada, con todos presentes. Sin permiso queda el QR.
-    var near by remember { mutableStateOf(nearAllowed(ctx)) }
-    val nearAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { near = nearAllowed(ctx) }
-    fun askNear() { if (!near && NEAR_PERMISSIONS.isNotEmpty()) nearAsk.launch(NEAR_PERMISSIONS) }
-    // Recién sumado: avisarle al anfitrión que entré. De paso se ve si la conexión anda, con todos todavía ahí.
-    var hello by remember { mutableStateOf<Mine?>(null) }
-    var greeted by remember { mutableStateOf<String?>(null) } // juntada cuyo anfitrión ya me tiene en la lista
-    var joinedTo by remember { mutableStateOf<String?>(null) }
-    // Anfitrión: quiénes avisaron que entraron a esta juntada.
-    var joined by remember { mutableStateOf<List<Member>>(emptyList()) }
-    val me = s.nickname.orEmpty()
-    fun start(g: GroupView) {
-        val sala = Sala(newCode(), g.id, minuteNow(), me, g.name)
-        store.group(g.id).apply {
-            juntada = Juntada(sala.from, sala.nonce, me, mine = true)
-            // Una juntada nueva: la que quedó sin terminar ya no se va a saldar.
-            pending = null
-            arrived = null
-        }
-        joined = emptyList()
-        go(Step.Start(sala, fresh = true))
-        askNear()
-        onChanged()
-    }
-    /** El código de quien arrancó una juntada: me sumo, y si el grupo es nuevo para este celu, entro a él. */
-    fun join(sala: Sala, near: Boolean) {
-        joinGroup(store, Group(sala.ronda, sala.group.ifEmpty { t("Grupo de ${sala.host.ifEmpty { "amigos" }}", "${sala.host.ifEmpty { "Friends" }}'s group") }))
-        store.group(sala.ronda).apply {
-            if (juntada?.nonce != sala.nonce) pending = null
-            val since = juntada?.takeIf { it.nonce == sala.nonce }?.since ?: sinceFor(sala.from, arrived ?: minuteNow())
-            juntada = Juntada(sala.from, sala.nonce, sala.host, mine = false, since)
-            arrived = null
-        }
-        selected = sala.ronda
-        go(Step.Home)
-        nearSeen += nearTag(sala.nonce)
-        hello = if (near) null else Mine(sala.nonce, Member(s.myId, me, 0, 0))
-        if (near) greeted = sala.nonce
-        joinedTo = sala.nonce
-        askNear()
-        onChanged()
-    }
-    /** Terminar: quien la arrancó escanea a cada uno; los demás muestran su código. */
-    fun end(gid: String, pending: Pending?, j: Juntada) {
-        val now = minuteNow()
-        askNear()
-        hello = null
-        if (j.mine) {
-            member(gid, j.from, now) { go(Step.Host(j, gid, now, normalized(j.nonce, it))) }
-            return
-        }
-        // Si ya mostré mi código, muestro el mismo: es el que tiene el anfitrión.
-        pending?.takeIf { it.mine.nonce == j.nonce }?.let { return go(Step.Guest(j.nonce, it.host, it.mine.member)) }
-        member(gid, j.from, now, j.since) {
-            val mine = normalized(j.nonce, it)
-            // Queda guardado por si se cierra la app antes del código final.
-            store.group(gid).pending = Pending(Mine(j.nonce, mine), hostName(j.host), System.currentTimeMillis())
-            go(Step.Guest(j.nonce, hostName(j.host), mine))
-            onChanged()
-        }
-    }
-    fun onScanned(raw: String, near: Boolean = false) {
-        val code = decode(raw)
-        if (code == null && otherVersion(raw)) {
-            notice = OLD_CODE
-            return
-        }
-        notice = when (val st = step) {
-            is Step.Start -> {
-                if (code is Mine && code.nonce == st.sala.nonce) {
-                    if (joined.none { it.id == code.member.id }) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    joined = joined.filter { it.id != code.member.id } + code.member
-                }
-                null
-            }
-            is Step.Host -> when {
-                code == null -> NOT_OFF
-                code is Mine && code.nonce != st.j.nonce -> OTHER
-                code is Mine && code.member.id == st.me.id -> OWN
-                code is Mine -> {
-                    if (st.others.none { it.id == code.member.id }) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    step = st.copy(others = st.others.filter { it.id != code.member.id } + code.member); null
-                }
-                else -> t("Ese no es el código de una persona: pedile que toque «Terminar y repartir» y te muestre el suyo.",
-                    "That isn't a person's code: ask them to tap “Finish and settle” and show you theirs.")
-            }
-            is Step.Guest -> when {
-                code is Final && code.nonce == st.nonce -> { finish(code, st.me); null }
-                code == null -> NOT_OFF
-                code is Final -> OTHER
-                else -> notFinal(st.host)
-            }
-            else -> when (code) {
-                null -> NOT_OFF
-                is Sala -> { join(code, near); null }
-                is Final -> s.groups.firstNotNullOfOrNull { g -> g.pending?.takeIf { it.mine.nonce == code.nonce } }
-                    ?.let { finish(code, it.mine.member); null } ?: OTHER
-                is Mine -> t("Ese es el código de alguien para terminar la juntada: lo escanea quien la arrancó.",
-                    "That's someone's code for finishing the hangout: whoever started it scans it.")
-            }
-        }
-    }
-    var visible by remember { mutableStateOf(true) }
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_START) visible = true
-            if (e == Lifecycle.Event.ON_STOP) visible = false
+    val haptic = LocalHapticFeedback.current
+    val me = s.myId
+    // Lo de IRL se lee y se escribe acá: esperar al resumen completo de la app se notaría.
+    var book by remember { mutableStateOf(store.irl) }
+    var active by remember { mutableStateOf(store.active) }
+    var groups by remember { mutableStateOf(store.groups) }
+    var name by remember { mutableStateOf(store.nickname.orEmpty()) }
+    var step by remember { mutableStateOf<Step>(if (live && active != null) Step.Live else Step.Home) }
+    var ask by remember { mutableStateOf<Ask?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var leaving by remember { mutableStateOf<Group?>(null) }
+    var declined by remember { mutableStateOf(emptySet<String>()) }
+    var invited by remember { mutableStateOf<Offer?>(null) }
+
+    fun go(next: Step) { step = next; notice = null; ask = null }
+    fun save(b: IrlBook) { if (b != book) { store.irl = b; book = b } }
+    fun play(a: Active?) { if (a != active) { store.active = a; active = a } }
+    fun named(then: () -> Unit) = if (name.isEmpty()) go(Step.Name(then)) else then()
+    fun joinGroup(g: Group) { if (groups.none { it.id == g.id }) { store.addGroup(g); groups = store.groups; onChanged() } }
+
+    // ---------- Celus cercanos ----------
+
+    var allowed by remember { mutableStateOf(airAllowed(ctx)) }
+    var bySelf by remember { mutableStateOf(false) }
+    val askAir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        allowed = airAllowed(ctx)
+        // Android ya no pregunta más: queda darlo a mano.
+        if (!allowed && bySelf && AIR_PERMISSIONS.none { p -> (ctx as? Activity)?.shouldShowRequestPermissionRationale(p) == true })
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
+        bySelf = false
+    }
+    fun requestAir(self: Boolean = false) {
+        if (allowed || AIR_PERMISSIONS.isEmpty() || (askedAir && !self)) return
+        askedAir = true
+        bySelf = self
+        askAir.launch(AIR_PERMISSIONS)
+    }
+    LaunchedEffect(groups.isNotEmpty()) { if (groups.isNotEmpty()) requestAir() }
+
+    val say = remember(step, active, book, groups, declined, name) {
+        val a = active
+        val closing = step as? Step.Closing ?: (step as? Step.PassQr)?.c
+        val now = System.currentTimeMillis()
+        nameParts(me, name) + when {
+            a != null && closing != null -> listOf(a.announce(me, closing = true), done(me, a.id, closing.me))
+            a != null -> listOf(a.announce(me)) + a.players.map { With(me, sid8(a.id), it.id, it.guest) }
+            else -> stands(book, me, groups, monthOf(now)) + declined.map { Declined(me, it) } +
+                // Lo último que cerré, por si a alguien no le llegó.
+                (book.log.lastOrNull { now - it.to < FORGOTTEN_MS }?.let { l ->
+                    l.players.firstOrNull { it.id == me && it.bestMin != null }?.let { p ->
+                        listOf(InSession(me, l.id, groupTag(l.group), (l.from / 60_000).toInt() and 0xFFFF, closing = true, p.guest), done(me, l.id, p))
+                    }
+                } ?: emptyList())
         }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    // Los del grupo se suman solos a la próxima juntada: con IRL abierto, este celu espera que alguien la arranque.
-    val idle = s.groups.filter { it.juntada == null }
-    /** Para cerrar: mismo anuncio en los dos pasos, así no se corta la conexión entre uno y otro. */
-    fun closing(nonce: String, gid: String, from: Long) =
-        NearRole.Host(Sala(nonce, gid, from, me, s.groups.firstOrNull { it.id == gid }?.name.orEmpty()), closing = true)
-    // Prendida solo para sumarse y para cerrar. Lo que llega entra por el mismo lugar que un QR escaneado.
-    val role: NearRole? = when (val st = step) {
-        is Step.Host -> closing(st.j.nonce, st.group, st.j.from)
-        is Step.HostFinal -> st.me?.let { closing(st.final.nonce, st.final.ronda, st.final.from) }
-        is Step.Guest -> NearRole.Guest(Mine(st.nonce, st.me), closing = true)
-        is Step.Start -> NearRole.Host(st.sala, closing = false)
-        Step.Home -> hello?.let { NearRole.Guest(it, closing = false) }
-            ?: if (visible && idle.isNotEmpty()) NearRole.Seek(idle.map { it.id }.toSet(), idle.filter { it.arrived != null }.map { it.id }.toSet(), Member(s.myId, me, 0, 0)) else null
-        else -> null
-    }
-    var attempt by remember { mutableIntStateOf(0) }
-    var link: Near? = null
-    val onClosing by rememberUpdatedState { sala: Sala ->
-        join(sala, near = true)
-        handed = link
-        store.group(sala.ronda).juntada?.let { end(sala.ronda, null, it) }
-        Unit
-    }
-    val onCode by rememberUpdatedState { raw: String -> onScanned(raw, near = true) }
-    link = remember(role, near, attempt, handed) {
-        val h = handed
-        when {
-            h != null && (role !is NearRole.Guest || h.handoff(role)) -> h // mientras se arma mi código, la conexión espera
-            near && role != null -> Near(ctx, role, { onClosing(it) }) { onCode(it) }
-            else -> null
+    val saying by rememberUpdatedState(say)
+    LaunchedEffect(allowed) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            allowed = airAllowed(ctx)
+            while (allowed) { Air.tick(ctx, saying); delay(300) }
         }
     }
-    DisposableEffect(link) {
-        link?.start()
-        onDispose { link?.stop() }
+    DisposableEffect(Unit) { onDispose { restAir(ctx) } }
+
+    val near = Air.peers.values
+    LaunchedEffect(Air.peers, active == null, step) {
+        if (near.isEmpty()) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        save(book.meet(near, me, groups, now).late(near, me))
+        play(active?.hear(near, me, book.people))
+        val free = active == null && (step is Step.Home || step is Step.InGroup || step is Step.MyRanking || step is Step.Starting)
+        if (!free) invited = null
+        else offer(near, me, groups, book.people, declined + book.log.map { it.id } + listOfNotNull((step as? Step.Starting)?.id), now)?.let {
+            if (invited == null) { invited = it; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+            else if (invited?.id == it.id) invited = it
+        }
     }
-    LaunchedEffect(link, link?.sent) {
-        val mine = hello ?: return@LaunchedEffect
-        if (link == null) return@LaunchedEffect
-        if (link.sent) greeted = mine.nonce else delay(60_000) // si en un minuto no encontró al anfitrión, no seguir buscando
-        hello = null
+
+    // ---------- Acciones ----------
+
+    fun start(g: Group?) = named { requestAir(); go(Step.Starting(newCode(), g)) }
+    fun enter(id: String, g: Group?, from: Long, guest: Boolean, players: List<Player>) {
+        if (g != null && !guest) joinGroup(g)
+        val now = System.currentTimeMillis()
+        invited = null
+        play(Active(id, g, minOf(from, now), now, guest, players.filter { it.id != me }))
+        requestAir()
+        go(Step.Live)
+        onChanged()
     }
-    var forceQr by remember(role) { mutableStateOf(false) }
-    val qr = link == null || link.failed != null || forceQr
+    /** Cuenta lo mío hasta `to`. */
+    fun count(to: Long, then: (Active, Player) -> Unit) = scope.launch {
+        val a = active ?: return@launch
+        val best = bestStretchMin(withContext(Dispatchers.Default) { lockedBetween(ctx, a.since, to) })
+        then(a, book.me(a.closed(to, Player(me, name)), me, name, best, a.guest))
+    }
+    /** Anota el switch off y termina. */
+    fun finish(to: Long, mine: Player, next: (SwitchOff) -> Step) {
+        val done = (active ?: return).closed(to, mine)
+        store.record(done)
+        book = store.irl
+        play(null)
+        go(next(done))
+        onChanged()
+    }
+    fun onScanned(raw: String) {
+        val now = System.currentTimeMillis()
+        val a = active
+        notice = when (val c = decodeSo(raw)) {
+            null -> if (otherVersion(raw)) t("Ese QR es de otra versión de Off. Actualicen la app y vuelvan a escanear.", "That QR is from another version of Off. Update the app and scan again.")
+                else t("Ese QR no es de off.", "That QR isn't from off.")
+            is GroupCode -> {
+                val known = groups.any { it.id == c.group.id }
+                joinGroup(c.group)
+                if (c.from != me) save(book.know(c.from, c.name, now, c.group.id))
+                return if (known) go(Step.InGroup(c.group)) else go(Step.Entered(c.group))
+            }
+            is JoinCode -> when {
+                a?.id == c.id -> t("Ya estás en ese switch off.", "You're already in that switch off.")
+                a != null -> t("Ya estás en un switch off. Cerralo antes de sumarte a otro.", "You're already in a switch off. Close it before joining another.")
+                book.log.any { it.id == c.id } -> t("Ese switch off ya terminó.", "That switch off is over.")
+                else -> return named {
+                    save(book.know(c.by, c.name, now, if (c.guest) "" else c.group?.id.orEmpty()))
+                    enter(c.id, c.group, c.from, c.guest, listOf(Player(c.by, c.name)))
+                }
+            }
+            is CloseCode -> when {
+                a?.id == c.s.id -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    play(a.copy(players = mergePlayers(a.players, c.s.players.filter { it.id != me }, me)))
+                    null
+                }
+                book.log.any { it.id == c.s.id } -> { save(book.add(c.s, me)); return go(Step.Result(c.s.id)) }
+                else -> t("Ese QR es de otro switch off.", "That QR is from another switch off.")
+            }
+        }
+    }
     val zxing = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let(::onScanned) }
     // El lector de Google (sin permiso de cámara). Sin Play Services o sin el módulo descargado falla y se usa zxing.
-    fun launchScan() {
+    fun scan() {
+        ask = null
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
         GmsBarcodeScanning.getClient(ctx, options).startScan()
             .addOnSuccessListener { b -> b.rawValue?.let(::onScanned) }
@@ -309,619 +294,557 @@ internal fun Ronda(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
                 zxing.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("").setBeepEnabled(false).setOrientationLocked(false))
             }
     }
-    var cancelJuntada by remember { mutableStateOf(false) }
-    var leave by remember { mutableStateOf(false) }
-    fun create(nick: String, name: String) {
-        if (s.nickname == null) store.nickname = cleanName(nick)
-        val g = Group(newCode(), cleanName(name))
-        joinGroup(store, g)
-        selected = g.id
-        go(Step.Home)
-        onChanged()
+
+    // Mucho rato y nadie del switch off cerca: seguramente se fue y no avisó.
+    LaunchedEffect(active?.id, step == Step.Live) {
+        val a = active ?: return@LaunchedEffect
+        if (step != Step.Live) return@LaunchedEffect
+        delay(10_000)
+        val now = System.currentTimeMillis()
+        if (now - a.from > FORGOTTEN_MS && Air.peers.values.none { it.session?.sid == a.id })
+            go(Step.WhenLeft(withContext(Dispatchers.Default) { lockedBetween(ctx, a.since, now) }, now))
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        link?.failed?.takeIf { role !is NearRole.Seek }?.let { why ->
-            Notice(why) { TextLink(t("Reintentar", "Try again")) { attempt++ } }
-        }
-        when (val st = step) {
-            Step.Home -> when {
-                group == null && s.groups.isEmpty() -> IrlEmpty(s, open, notice, onJoin = ::launchScan, onCreate = ::create)
-                group == null -> IrlGroups(s, open, notice, onOpen = { selected = it }, onNew = { go(Step.NewGroup) }, onJoin = ::launchScan)
-                group.juntada != null -> Juntada(group, group.juntada, notice, near,
-                    inside = when {
-                        joinedTo != group.juntada.nonce -> null
-                        greeted == group.juntada.nonce -> t("Ya estás adentro y ${hostName(group.juntada.host)} te ve en la lista. Dejá el celu.", "You're in, and ${hostName(group.juntada.host)} can see you on the list. Put your phone down.")
-                        else -> t("Ya estás adentro. Dejá el celu.", "You're in. Put your phone down.")
-                    },
-                    onBack = { selected = null }, onCancel = { cancelJuntada = true }, onFinish = { end(group.id, group.pending, group.juntada) },
-                    onShowCode = { go(Step.Start(Sala(group.juntada.nonce, group.id, group.juntada.from, me, group.name), fresh = false)) },
-                    onScanFinal = ::launchScan)
-                group.arrived != null -> Arrived(group, group.arrived, notice, near, onBack = { selected = null }, onScan = ::launchScan) {
-                    store.group(group.id).arrived = null
-                    onChanged()
-                }
-                else -> RondaHome(s, group, open, notice,
-                    onArrived = { store.group(group.id).arrived = minuteNow(); askNear(); onChanged() },
-                    onBack = { selected = null },
-                    onStart = { start(group) },
-                    onJoin = ::launchScan,
-                    onShowLast = { f -> go(Step.HostFinal(f, null)) },
-                    onScanPending = { p -> go(Step.Guest(p.mine.nonce, p.host, p.mine.member)); launchScan() },
-                    onInvite = { shareInvite(ctx, Invite(Group(group.id, group.name), me)) },
-                    onLeave = { leave = true })
-            }
-            Step.NewGroup -> NewGroup(onBack = { go(Step.Home) }) { create(me, it) }
-            is Step.Start -> QrStep(
-                null, if (st.fresh) t("Que se sumen", "Have them join") else t("Para sumarse", "To join"),
-                if (!qr) t("Los de «${st.sala.group}» abren IRL y se suman solos. Quien es nuevo escanea este código.",
-                    "People in “${st.sala.group}” open IRL and join on their own. Anyone new scans this code.")
-                else t("Los demás tocan «Me sumo a una juntada» y escanean este código. Para todos arranca a las ${st.sala.from.clock()}.",
-                    "Everyone else taps “Join a hangout” and scans this code. It starts at ${st.sala.from.clock()} for everyone."),
-                encode(st.sala), notice,
-                back = if (st.fresh) t("Cancelar", "Cancel") else t("‹ Volver", "‹ Back"),
-                onCancel = {
-                    // Recién arrancada y sin que nadie se sume todavía: cancelar no deja nada en curso.
-                    if (st.fresh) store.group(st.sala.ronda).juntada = null
-                    go(Step.Home)
-                    onChanged()
-                },
-            ) {
-                if (link != null && link.failed == null) Text(
-                    if (joined.isEmpty()) t("Acá aparecen los que se van sumando.", "People show up here as they join.")
-                    else t("Adentro: ", "In: ") + joined.joinToString(", ") { it.name },
-                    color = if (joined.isEmpty()) Muted else Sand, fontSize = 15.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
-                PrimaryButton(if (st.fresh) t("Ya se sumaron todos", "Everyone's in") else t("Listo", "Done")) { go(Step.Home) }
-            }
-            is Step.Host -> QrStep(
-                if (qr) t("Terminar · paso 1 de 2", "Finish · step 1 of 2") else null,
-                if (qr) t("Escaneá el código de cada uno", "Scan everyone's code") else t("Cerrando la juntada", "Closing the hangout"),
-                if (!qr) t("Que cada uno abra off. y toque «Terminar y repartir». Se suman solos.", "Have everyone open off. and tap “Finish and settle”. They show up on their own.")
-                else t("Cada uno toca «Terminar y repartir» y pone su código frente a la cámara, uno atrás del otro.",
-                    "Everyone taps “Finish and settle” and holds their code up to the camera, one after another."),
-                null, notice, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) },
-            ) {
-                val camera = !qr || ContinuousScanner(::onScanned)
-                Text(if (!qr) (if (st.others.isEmpty()) t("Buscando celus cercanos…", "Looking for nearby phones…") else t("Listos", "Ready"))
-                    else if (st.others.isEmpty()) t("Todavía no escaneaste a nadie", "You haven't scanned anyone yet") else t("Ya escaneaste", "Scanned"),
-                    color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.padding(top = 8.dp, bottom = 16.dp).heightIn(min = 34.dp).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    st.others.forEach {
-                        Text(it.name, color = Sand, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Card)
-                            .padding(horizontal = 14.dp, vertical = 8.dp))
+    // ---------- Pantallas ----------
+
+    fun back() = go(when (val st = step) {
+        is Step.Inviting -> Step.InGroup(st.g)
+        is Step.NewPerson -> st.back
+        is Step.Closing, is Step.WhenLeft -> Step.Live
+        is Step.PassQr -> st.c
+        else -> Step.Home
+    })
+    BackHandler(step != Step.Home) { back() }
+    val tabs = step is Step.Home || step is Step.InGroup || step is Step.MyRanking
+    DisposableEffect(tabs) { full(!tabs); onDispose { full(false) } }
+
+    val month = YearMonth.now()
+    val begin: @Composable (() -> Unit) -> Unit = { onStart ->
+        active?.let { SwitchOffBar(it) { go(Step.Live) } } ?: PrimaryButton(t("Empezar un switch off", "Start a switch off"), dot = Accent, onClick = onStart)
+    }
+    when (val st = step) {
+        Step.Home -> Page(
+            top = {
+                Text("IRL", color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Pill(t("Cómo funciona", "How it works")) { open(Sheet.IrlRules) }
+            },
+            bottom = { begin { ask = Ask.WHO } },
+        ) {
+            notice?.let { Notice(it) }
+            // Un mes nuevo sin switch offs muestra cómo terminó el anterior.
+            val shown = book.months().lastOrNull { m -> book.mine(Scope(month = m), me) > 0 }
+            if (shown == null) Text(t("1 punto cada $MIN_PER_IRL_POINT minutos juntos sin tocar el celu", "1 point for every $MIN_PER_IRL_POINT minutes together without touching your phone"),
+                color = Sand, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp, modifier = Modifier.padding(top = 24.dp, bottom = 20.dp))
+            else {
+                val rank = book.ranking(Scope(month = shown), me, name)
+                Column(Modifier.padding(top = 16.dp).fillMaxWidth().clickable(role = Role.Button) { go(Step.MyRanking) }) {
+                    Row {
+                        Text(t("Tu ranking en ${shown.label()}", "Your ranking in ${shown.label()}"), color = Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Text("›", color = Faint, fontSize = 16.sp)
+                    }
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(ordinal(rank.first { it.id == me }.pos), color = Sand, fontSize = 96.sp, lineHeight = 96.sp, fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-5).sp, maxLines = 1, modifier = Modifier.alignByBaseline())
+                        Text(t("de ${people(rank.size)}", "of ${people(rank.size)}"), color = Muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.alignByBaseline())
                     }
                 }
-                // Sin permiso de cámara: el lector de Google, de a uno.
-                if (!camera) PrimaryButton(if (st.others.isEmpty()) t("Escanear un código", "Scan a code") else t("Escanear a otro", "Scan another")) { launchScan() }
-                if (!qr) TextAction(t("¿Alguien no aparece? Usar QR", "Someone missing? Use QR")) { forceQr = true }
-                if (st.others.isEmpty()) { if (qr) Text(t("Escaneá al menos a una persona para repartir.", "Scan at least one person to settle up."), color = Faint, fontSize = 15.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) }
-                else PrimaryButton(t("Cerrar con ${st.others.size + 1}", "Close with ${st.others.size + 1}")) {
-                    go(Step.HostFinal(Final(st.j.nonce, st.group, st.j.from, st.to, listOf(st.me) + st.others), st.me))
+            }
+            Row(Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Grupos", "Groups"), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                if (groups.isNotEmpty()) Box(Modifier.size(44.dp).offset(x = 5.dp).clip(CircleShape).clickable(role = Role.Button) { ask = Ask.ADD }
+                    .semantics { contentDescription = t("Agregar un grupo", "Add a group") }, contentAlignment = Alignment.Center) {
+                    val ink = Sand
+                    Canvas(Modifier.size(34.dp).border(1.5.dp, ink, CircleShape).padding(11.dp)) {
+                        drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), 1.8.dp.toPx())
+                        drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 1.8.dp.toPx())
+                    }
                 }
             }
-            is Step.HostFinal -> {
-                // Les llega solo; si a alguien no le llegó enseguida, aparece el QR para escanear.
-                var waited by remember { mutableStateOf(false) }
-                LaunchedEffect(link) {
-                    link?.send(st.final)
-                    delay(5_000)
-                    waited = true
-                }
-                val all = st.me != null && link != null && st.final.members.all { it.id == st.me.id || it.id in link.delivered }
-                LaunchedEffect(all) { if (all) finish(st.final, st.me!!) }
-                val missing = st.final.members.filter { it.id != st.me?.id && it.id !in link?.delivered.orEmpty() }
-                if (st.me != null && !qr && !waited) QrStep(null, t("Mandando el resultado…", "Sending the result…"),
-                    missing.joinToString(", ") { it.name }, null, null, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) }) {}
-                else QrStep(
-                if (st.me != null) t("Terminar · paso 2 de 2", "Finish · step 2 of 2") else null,
-                if (st.me != null && link?.delivered?.isNotEmpty() == true) t("Falta que escaneen: ${missing.joinToString(", ") { it.name }}", "Still need to scan: ${missing.joinToString(", ") { it.name }}")
-                else t("Que todos escaneen el código final", "Have everyone scan the final code"),
-                if (st.me != null) t("Lo escanean con «Escanear el código final». Cada celu calcula el reparto y llega al mismo resultado.",
-                    "They scan it with “Scan the final code”. Every phone works out the split and gets the same result.")
-                else t("Es el de la última juntada. Quien se fue antes lo escanea y le queda saldado igual.", "It's from the last hangout. Whoever left early scans it and is settled too."),
-                encode(st.final), null, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) }) {
-                if (st.me != null) PrimaryButton(t("Todos lo escanearon", "Everyone scanned it")) { finish(st.final, st.me) }
-                else PrimaryButton(t("Listo", "Done")) { go(Step.Home) }
-                }
+            if (groups.isEmpty()) OutlineButton(t("Nuevo grupo", "New group")) { ask = Ask.ADD }
+            groups.recent(book).forEach { g ->
+                val rank = book.ranking(Scope(g.id), me, name)
+                val last = book.log.lastOrNull { it.group == g.id }
+                ListRow(g.name, people(rank.size) + (last?.let { t(" · último ${ago(it.to)}", " · last ${ago(it.to)}") } ?: ""),
+                    rank.first { it.id == me }.takeIf { it.points > 0 }?.let { ordinal(it.pos) }.orEmpty()) { go(Step.InGroup(g)) }
             }
-            is Step.Guest -> if (!qr) QrStep(
-                null, t("Cerrando la juntada", "Closing the hangout"),
-                if (link?.connected == true) t("Conectado con ${st.host}. El resultado llega solo.", "Connected to ${st.host}. The result will show up on its own.")
-                else t("Buscando a ${st.host}…", "Looking for ${st.host}…"),
-                null, notice, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) }) {
-                TextAction(t("¿No conecta? Usar QR", "Not connecting? Use QR")) { forceQr = true }
-            }
-            else QrStep(
-                t("Terminar · paso 1 de 2", "Finish · step 1 of 2"), t("Mostrale tu código a ${st.host}", "Show your code to ${st.host}"),
-                t("Cuando haya escaneado a todos, ${st.host} muestra el código final.", "Once they've scanned everyone, ${st.host} shows the final code."),
-                encode(Mine(st.nonce, st.me)), notice, back = t("‹ Volver", "‹ Back"), onCancel = { go(Step.Home) }) {
-                PrimaryButton(t("Paso 2: escanear el código final", "Step 2: scan the final code")) { launchScan() }
-            }
-            is Step.Done -> RondaDone(st, s.myId, group?.name ?: "IRL", open, onOk = { go(Step.Home) }, onRetry = { go(Step.Home) })
         }
-        if (role is NearRole.Seek && link != null && (link.failed != null || group?.arrived == null)) {
-            val why = link.failed
-            Text(if (why == null) t("Si alguien del grupo arranca una juntada cerca, te sumás solo.", "If someone in the group starts a hangout nearby, you join on your own.")
-                else t("Para sumarte solo: $why", "To join on your own: $why"),
-                color = Faint, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            if (why != null) TextAction(t("Reintentar", "Try again")) { attempt++ }
-            Spacer(Modifier.height(20.dp))
+        is Step.InGroup -> {
+            var monthly by remember { mutableStateOf(false) }
+            val rank = book.ranking(Scope(st.g.id, month.takeIf { monthly }), me, name)
+            Page(top = {
+                Back("IRL", ::back)
+                Pill(t("Compartir", "Share")) { shareCard(ctx, rankCard(if (monthly) t("${st.g.name} en ${month.label()}", "${st.g.name} in ${month.label()}") else t("Ranking de ${st.g.name}", "${st.g.name} ranking"), rank, me)) }
+                Pill(t("Invitar", "Invite")) { named { go(Step.Inviting(st.g)) } }
+            }, title = st.g.name, bottom = { begin { start(st.g) } }) {
+                Row(Modifier.padding(top = 12.dp, bottom = 6.dp).fillMaxWidth().clip(CircleShape).background(Track)) {
+                    listOf(t("Siempre", "All time") to false, t("Este mes", "This month") to true).forEach { (label, m) ->
+                        Box(Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (monthly == m) Sand else Color.Transparent)
+                            .selectable(monthly == m, role = Role.Tab) { monthly = m }, contentAlignment = Alignment.Center) {
+                            Text(label, color = if (monthly == m) Bg else Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (rank.isEmpty()) Text(t("Todavía nadie sumó este mes.", "Nobody has scored this month yet."), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(vertical = 20.dp))
+                rank.forEach { r -> RankRow(r, "", r.id == me) }
+                BottomPill(t("Salir del grupo", "Leave group")) { leaving = st.g }
+            }
+        }
+        Step.MyRanking -> {
+            val months = (book.months() + month).distinct().sorted()
+            var shown by remember { mutableStateOf(months.last { m -> m == month || book.mine(Scope(month = m), me) > 0 }) }
+            // Un mes nuevo sin switch offs abre en el anterior, igual que la portada.
+            LaunchedEffect(Unit) { if (book.mine(Scope(month = month), me) == 0) months.lastOrNull { book.mine(Scope(month = it), me) > 0 }?.let { shown = it } }
+            val rank = book.ranking(Scope(month = shown), me, name)
+            Page(top = {
+                Back("IRL", ::back)
+                Pill(t("Compartir", "Share")) { shareCard(ctx, rankCard(t("Mi ranking en ${shown.label()}", "My ranking in ${shown.label()}"), rank, me)) }
+            }, title = t("Tu ranking", "Your ranking")) {
+                val i = months.indexOf(shown)
+                Row(Modifier.padding(top = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Arrow(LineIcons.BACK, t("Mes anterior", "Previous month"), i > 0, -11) { shown = months[i - 1] }
+                    Text(shown.label().replaceFirstChar { it.uppercase() }, color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Arrow(LineIcons.NEXT, t("Mes siguiente", "Next month"), i < months.lastIndex, 11) { shown = months[i + 1] }
+                }
+                if (rank.isEmpty()) Text(t("Todavía nadie sumó este mes.", "Nobody has scored this month yet."), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(vertical = 20.dp))
+                rank.forEach { r ->
+                    val shared = groups.filter { r.id in book.standings[Scope(it.id)].orEmpty() }.map { it.name }
+                    RankRow(r, if (r.id == me) "" else (if (shared.isEmpty()) t("Sin grupo", "No group") else joinNames(shared)) + t(" · visto ${ago(r.seen)}", " · seen ${ago(r.seen)}"), r.id == me)
+                }
+            }
+        }
+        Step.NewGroup -> {
+            var text by remember { mutableStateOf("") }
+            Page(top = { Back("IRL", ::back) }, title = t("Nuevo grupo", "New group")) {
+                Spacer(Modifier.height(20.dp))
+                NameField(text, t("Nombre", "Name")) { text = it }
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(t("Crear grupo", "Create group"), enabled = cleanName(text).isNotEmpty()) {
+                    val g = Group(newCode(), cleanName(text))
+                    named { joinGroup(g); go(Step.Inviting(g)) }
+                }
+            }
+        }
+        is Step.Name -> {
+            var text by remember { mutableStateOf("") }
+            Page(top = { Back("IRL", ::back) }, title = t("¿Cómo te llamamos?", "What should we call you?")) {
+                Spacer(Modifier.height(20.dp))
+                NameField(text, t("Tu nombre", "Your name")) { text = it }
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(t("Listo", "Done"), enabled = cleanName(text).isNotEmpty()) {
+                    name = cleanName(text)
+                    store.nickname = name
+                    onChanged()
+                    st.then()
+                }
+            }
+        }
+        is Step.Inviting -> Page(top = { Back(st.g.name, ::back) }, title = t("Invitar a ${st.g.name}", "Invite to ${st.g.name}"), bottom = {
+            PrimaryButton(t("Listo", "Done"), onClick = ::back)
+            BottomPill(t("Mandar link de la app", "Send app link")) { shareInvite(ctx, Invite(st.g, name)) }
+        }) { OffQr(encode(GroupCode(st.g, me, name))) }
+        is Step.Entered -> {
+            val rank = book.ranking(Scope(st.g.id), me, name)
+            Page(top = { Back("IRL", ::back) }, title = t("Entraste a ${st.g.name}", "You joined ${st.g.name}"), bottom = { PrimaryButton(t("Listo", "Done")) { go(Step.InGroup(st.g)) } }) {
+                Text(people(rank.size), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+                rank.sortedBy { it.id == me }.forEach { ListRow(if (it.id == me) t("Vos", "You") else it.name) }
+            }
+        }
+        is Step.Starting -> {
+            var off by remember { mutableStateOf(emptySet<String>()) }
+            // Con un grupo, los del grupo; sin grupo, quienes ya conozco. Quien entró con el QR, siempre.
+            val here = near.filter { p ->
+                p.session?.sid == st.id || (!p.busy && if (st.group != null) groupTag(st.group.id) in p.stands else p.id in book.people)
+            }.map { Player(it.id, it.name.ifEmpty { book.people[it.id]?.name.orEmpty() }, guest = it.session?.takeIf { x -> x.sid == st.id }?.guest == true) }
+                .filter { it.name.isNotEmpty() }.sortedBy { it.name.lowercase() }
+            val inside = here.filter { it.id !in off }
+            Page(top = { Back("IRL", ::back) }, title = title(st.group?.name.orEmpty()), bottom = {
+                PrimaryButton(t("Empezar", "Start"), dot = Accent) {
+                    val now = minuteNow()
+                    play(Active(st.id, st.group, now, now, false, inside))
+                    go(Step.Live)
+                    onChanged()
+                }
+                BottomPill(t("Sumar a alguien nuevo", "Add someone new")) { go(Step.NewPerson(st.id, st.group, minuteNow(), st)) }
+            }) {
+                Section(st.group?.name ?: t("Cerca", "Nearby"), people(inside.size + 1))
+                ListRow(t("Vos", "You"))
+                here.forEach { p ->
+                    val on = p.id !in off
+                    Column {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(on, role = Role.Checkbox) { off = if (it) off - p.id else off + p.id }, verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.name, color = if (on) Sand else Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            if (p.guest) Text(t("de visita", "guest"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
+                            Box(Modifier.size(24.dp).clip(CircleShape).then(if (on) Modifier.background(Sand) else Modifier.border(1.5.dp, Muted, CircleShape)), contentAlignment = Alignment.Center) {
+                                if (on) LineIcon(LineIcons.CHECK, Bg, "", 16.dp)
+                            }
+                        }
+                        Rule()
+                    }
+                }
+                val (status, fix) = when {
+                    AIR_PERMISSIONS.isEmpty() -> t("En este celu, los demás se suman con el QR.", "On this phone, others join with the QR.") to null
+                    !allowed -> t("Falta el permiso para ver celus cercanos ›", "Permission needed to see nearby phones ›") to { requestAir(self = true) }
+                    Air.missing != null -> "${Air.missing} ›" to {
+                        ctx.startActivity(Intent(if (Air.missing == t("Prendé Bluetooth", "Turn on Bluetooth")) Settings.ACTION_BLUETOOTH_SETTINGS else Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }
+                    st.group != null -> t("Buscando a la gente de ${st.group.name}…", "Looking for people in ${st.group.name}…") to null
+                    else -> t("Buscando a quien tenga IRL abierto…", "Looking for people with IRL open…") to null
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(if (fix != null) Modifier.clickable(role = Role.Button, onClick = fix) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(8.dp).border(1.5.dp, Accent, CircleShape))
+                    Text(status, color = if (fix != null) Sand else Muted, fontSize = 15.sp)
+                }
+            }
+        }
+        is Step.NewPerson -> {
+            var guest by remember { mutableStateOf(false) }
+            Page(top = { Back(t("Volver", "Back"), ::back) }, title = t("Sumar a alguien nuevo", "Add someone new"), bottom = { PrimaryButton(t("Listo", "Done"), onClick = ::back) }) {
+                OffQr(encode(JoinCode(st.id, st.group, st.from, me, name, guest)))
+                // De visita no puedo meter a nadie en un grupo que no es mío.
+                if (st.group != null && active?.guest != true) {
+                    Section(t("Entra", "Joins"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(t("A ${st.group.name}", st.group.name) to false, t("De visita", "As a guest") to true).forEach { (label, g) ->
+                            Box(Modifier.height(44.dp).clip(CircleShape).background(if (guest == g) Sand else Color.Transparent).border(1.5.dp, Sand, CircleShape)
+                                .selectable(guest == g, role = Role.RadioButton) { guest = g }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                                Text(label, color = if (guest == g) Bg else Sand, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                } else if (st.group != null) LaunchedEffect(Unit) { guest = true }
+            }
+        }
+        Step.Live -> active?.let { a ->
+            Live(a, someoneClosing = near.any { it.doneIn(a.id) != null }, onBack = ::back,
+                onClose = { val to = System.currentTimeMillis(); count(to) { _, p -> go(Step.Closing(to, p)) } },
+                onLeave = { val to = System.currentTimeMillis(); count(to) { _, p -> finish(to, p) { Step.Home } } },
+                onLeftBefore = { locks -> go(Step.WhenLeft(locks, System.currentTimeMillis())) },
+                onAdd = { go(Step.NewPerson(a.id, a.group, a.from, Step.Live)) })
+        } ?: LaunchedEffect(Unit) { go(Step.Home) }
+        is Step.WhenLeft -> active?.let { a ->
+            // De entrada, la última vez que desbloqueó en las primeras 12 horas.
+            var at by remember { mutableStateOf(if (st.now - a.from < FORGOTTEN_MS) st.now else st.locks.map { it.last }.lastOrNull { it <= a.from + FORGOTTEN_MS } ?: st.now) }
+            val best = bestStretchMin(st.locks.filter { it.first < at }.map { it.first..minOf(it.last, at) })
+            Page(top = { Back(t("Volver", "Back"), ::back) }, title = t("¿Cuándo te fuiste?", "When did you leave?"),
+                bottom = { PrimaryButton(t("Listo", "Done")) { count(at) { _, p -> finish(at, p) { Step.Home } } } }) {
+                Row(Modifier.padding(top = 32.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton("−", t("10 minutos antes", "10 minutes earlier")) { at = maxOf(a.since, at - 600_000) }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(clock(at), color = Sand, fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-3).sp, maxLines = 1)
+                        Text(ago(at), color = Muted, fontSize = 15.sp)
+                    }
+                    RoundButton("+", t("10 minutos después", "10 minutes later")) { at = minOf(st.now, at + 600_000) }
+                }
+                Text(pointsText(irlPoints(best)), color = Accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp).fillMaxWidth())
+            }
+        } ?: LaunchedEffect(Unit) { go(Step.Home) }
+        is Step.Closing -> active?.let { a ->
+            val (ready, missing) = a.players.partition { it.bestMin != null }
+            // Están todos: va solo al resultado. Un momento antes, para que se vea.
+            LaunchedEffect(missing.isEmpty() && ready.isNotEmpty()) {
+                if (missing.isEmpty() && ready.isNotEmpty()) { delay(1_500); finish(st.to, st.me) { Step.Result(it.id) } }
+            }
+            Page(top = { Back(t("Volver", "Back"), ::back) }, title = t("Cerrar el switch off", "Close the switch off"), bottom = {
+                if (missing.isNotEmpty() || ready.isEmpty()) {
+                    PrimaryButton(t("Cerrar switch off", "Close switch off")) { finish(st.to, st.me) { Step.Result(it.id) } }
+                    BottomPill(t("Usar QR", "Use QR")) { go(Step.PassQr(st)) }
+                }
+            }) {
+                Section(t("Ya están", "Here"), t("${ready.size + 1} de ${a.players.size + 1}", "${ready.size + 1} of ${a.players.size + 1}"))
+                ListRow(t("Vos", "You"))
+                ready.forEach { ListRow(it.name, if (it.guest) t("De visita", "Guest") else "") }
+                if (missing.isNotEmpty()) {
+                    Section(t("Falta", "Missing"))
+                    missing.forEach { ListRow(it.name) }
+                }
+            }
+        } ?: LaunchedEffect(Unit) { go(Step.Home) }
+        is Step.PassQr -> active?.let { a ->
+            Page(top = { Back(t("Volver", "Back"), ::back) }, title = t("Cerrar con QR", "Close with QR"), bottom = {
+                PrimaryButton(t("Escanear el QR de otra persona", "Scan someone else's QR")) { scan() }
+            }) {
+                OffQr(encode(CloseCode(a.closed(st.c.to, st.c.me))))
+                notice?.let { Notice(it) }
+                val ready = a.players.filter { it.bestMin != null }
+                if (ready.isNotEmpty()) Section(t("Ya están", "Here"))
+                ready.forEach { ListRow(it.name) }
+            }
+        } ?: LaunchedEffect(Unit) { go(Step.Home) }
+        is Step.Result -> book.log.firstOrNull { it.id == st.id }?.let { r ->
+            Page(top = {
+                Text("${r.from.zoned().toLocalDate().label("EEEE d")} · " + t("${clock(r.from)} a ${clock(r.to)}", "${clock(r.from)} to ${clock(r.to)}"), color = Muted, fontSize = 15.sp)
+            }, title = t("Resultado", "Result")) {
+                Text(r.title(), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+                val rows = r.result()
+                val top = rows.maxOf { it.bestMin ?: 0 }.coerceAtLeast(1)
+                rows.forEach { p ->
+                    Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.weight(1f).alignByBaseline(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (p.id == me) t("Vos", "You") else p.name, color = if (p.bestMin == null) Muted else Sand, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (p.id == me) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
+                            if (p.guest) Text(t("de visita", "guest"), color = Muted, fontSize = 14.sp, modifier = Modifier.alignByBaseline())
+                        }
+                        Text(p.bestMin?.let(::duration) ?: t("se fue antes", "left early"), color = Muted, fontSize = 14.sp, modifier = Modifier.alignByBaseline())
+                        if (p.bestMin != null) Text("+${p.points}", color = Sand, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(44.dp).alignByBaseline())
+                    }
+                    if (p.bestMin != null) Bar(p.bestMin.toFloat() / top, if (p.id == me) Accent else Sand)
+                }
+                Spacer(Modifier.height(24.dp))
+                PrimaryButton(t("Listo", "Done")) { go(Step.Home) }
+                Spacer(Modifier.height(12.dp))
+                OutlineButton(t("Compartir", "Share")) { shareCard(ctx, resultCard(r, me)) }
+            }
+        } ?: LaunchedEffect(Unit) { go(Step.Home) }
+    }
+
+    // ---------- Hojas ----------
+
+    ask?.let { a ->
+        BottomSheet({ ask = null }, when (a) {
+            Ask.WHO -> t("Empezar un switch off", "Start a switch off")
+            Ask.GROUP -> t("Elegir grupo", "Choose a group")
+            Ask.ADD -> t("Agregar un grupo", "Add a group")
+        }) {
+            when (a) {
+                Ask.WHO -> {
+                    // Con un solo grupo no hay nada que elegir.
+                    val only = groups.singleOrNull()
+                    if (only != null) ListRow(t("Con ${only.name}", "With ${only.name}")) { start(only) }
+                    else if (groups.isNotEmpty()) ListRow(t("Con un grupo", "With a group")) { ask = Ask.GROUP }
+                    ListRow(t("Sin grupo", "No group"), t("Suma en Tu ranking", "Counts in Your ranking")) { start(null) }
+                    ListRow(t("Escanear un QR", "Scan a QR"), t("Para sumarte al de otra persona", "To join someone else's"), onClick = ::scan)
+                }
+                Ask.GROUP -> {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { groups.recent(book).forEach { g -> ListRow(g.name) { start(g) } } }
+                    Spacer(Modifier.height(20.dp))
+                    OutlineButton(t("Volver", "Back")) { ask = Ask.WHO }
+                }
+                Ask.ADD -> {
+                    ListRow(t("Crear un grupo", "Create a group")) { go(Step.NewGroup) }
+                    ListRow(t("Escanear un QR", "Scan a QR"), t("Para entrar al grupo de otra persona", "To join someone else's group"), onClick = ::scan)
+                }
+            }
         }
     }
-    if (cancelJuntada) IrlConfirm(t("¿Cancelar la juntada?", "Cancel the hangout?"),
-        if (group?.juntada?.mine == true) t("La terminás vos: si la cancelás, nadie la puede repartir.", "You're the one who finishes it: if you cancel, nobody can settle it.")
-        else t("Se cancela en tu celu. Si los demás la terminan, no entrás en el reparto.", "It's cancelled on your phone. If the others finish it, you're not in the split."),
-        t("Cancelar juntada", "Cancel hangout"), t("Seguir", "Keep going"),
-        onYes = { group?.let { store.group(it.id).apply { juntada = null; pending = null } }; cancelJuntada = false; onChanged() }, onNo = { cancelJuntada = false })
-    if (leave) IrlConfirm(t("¿Salir de «${group?.name ?: "este grupo"}»?", "Leave “${group?.name ?: "this group"}”?"),
-        t("Se borran el pozo y las juntadas del grupo en este celu. Tus puntos y tu nombre quedan.",
-            "The group's pot and hangouts are deleted from this phone. Your points and name stay."),
-        t("Salir", "Leave"), t("Cancelar", "Cancel"),
-        onYes = { group?.let { store.leaveGroup(it.id) }; selected = null; leave = false; onChanged() }, onNo = { leave = false })
+    invited?.let { o ->
+        val no = { declined = declined + o.id; invited = null }
+        BottomSheet(no, title(o.group?.name.orEmpty())) {
+            val names = o.players.map { it.name }.filter { it.isNotEmpty() }
+            if (names.isNotEmpty()) Text(joinNames(names), color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(24.dp))
+            PrimaryButton(t("Sumarme", "Join"), dot = Accent) { named { enter(o.id, o.group, o.from, guest = false, o.players) } }
+            Spacer(Modifier.height(12.dp))
+            OutlineButton(t("Ahora no", "Not now"), no)
+        }
+    }
+    leaving?.let { g ->
+        AlertDialog(
+            onDismissRequest = { leaving = null },
+            containerColor = SheetBg,
+            title = { Text(t("¿Salir de ${g.name}?", "Leave ${g.name}?"), color = Sand, fontWeight = FontWeight.SemiBold) },
+            text = { Text(t("Se borra su ranking de este celu. Tus puntos quedan.", "Its ranking is deleted from this phone. Your points stay."), color = Body) },
+            confirmButton = { TextButton({
+                store.leaveGroup(g.id)
+                groups = store.groups
+                book = store.irl
+                leaving = null
+                go(Step.Home)
+                onChanged()
+            }) { Text(t("Salir", "Leave"), color = Sand, fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton({ leaving = null }) { Text(t("Cancelar", "Cancel"), color = Muted) } },
+        )
+    }
+}
+
+/** El último que jugó, primero. */
+private fun List<Group>.recent(book: IrlBook) = sortedByDescending { g -> book.log.lastOrNull { it.group == g.id }?.to ?: 0 }
+
+private fun pointsText(n: Int) = t(if (n == 1) "+1 punto" else "+$n puntos", if (n == 1) "+1 point" else "+$n points")
+
+// ---------- En curso ----------
+
+/** Mis tramos sin desbloquear en este switch off. Null: todavía no se leyeron. */
+@Composable
+private fun stretches(a: Active): State<List<LongRange>?> {
+    val ctx = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    return produceState<List<LongRange>?>(null, a.id) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = withContext(Dispatchers.Default) { lockedBetween(ctx, a.since, System.currentTimeMillis()) }
+                delay(30_000)
+            }
+        }
+    }
+}
+
+/** El switch off en curso, visto desde el resto de la app. */
+@Composable
+internal fun SwitchOffBar(a: Active, onClick: () -> Unit) {
+    val locks by stretches(a)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF0B0B0B)).border(1.dp, Line, RoundedCornerShape(20.dp))
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
+        Text(a.title(), color = DarkPalette.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        locks?.let { Text(hhmm(bestStretchMin(it)), color = DarkPalette.ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
+        Text("›", color = DarkPalette.muted, fontSize = 16.sp)
+    }
+}
+
+private enum class Confirm { CLOSE, LEAVE }
+
+@Composable
+private fun Live(a: Active, someoneClosing: Boolean, onBack: () -> Unit, onClose: () -> Unit, onLeave: () -> Unit, onLeftBefore: (List<LongRange>) -> Unit, onAdd: () -> Unit) = Night {
+    val locks by stretches(a)
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    // Alguien ya está cerrando: se pregunta sin tener que buscar el botón.
+    LaunchedEffect(someoneClosing) { if (someoneClosing) confirm = Confirm.CLOSE }
+    val best = bestStretchMin(locks.orEmpty())
+    Page(top = {
+        Back("IRL", onBack)
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
+        Text(a.title(), color = Sand, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }, bottom = {
+        when (confirm) {
+            null -> {
+                Text(if (locks.isNullOrEmpty()) t("Bloqueá el celu para empezar.", "Lock your phone to start.") else t("Al bloquear el celu empieza otro tramo.", "Lock your phone to start another stretch."),
+                    color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+                PrimaryButton(t("Cerrar con los demás", "Close with everyone")) { confirm = Confirm.CLOSE }
+                Spacer(Modifier.height(12.dp))
+                OutlineButton(t("Me voy antes", "I'm leaving early")) { confirm = Confirm.LEAVE }
+                BottomPill(t("Sumar a alguien nuevo", "Add someone new"), onAdd)
+            }
+            else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(20.dp)) {
+                val leave = confirm == Confirm.LEAVE
+                val n = irlPoints(best)
+                Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (leave) t("¿Te vas?", "Leaving?") else t("¿Cerrar el switch off?", "Close the switch off?"), color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(44.dp).offset(x = 12.dp).clip(CircleShape).clickable(role = Role.Button) { confirm = null }, contentAlignment = Alignment.Center) {
+                        LineIcon(LineIcons.CLOSE, Sand, if (leave) t("Me quedo", "Stay") else t("Seguir", "Keep going"), 22.dp)
+                    }
+                }
+                Text(if (!leave) t("Se cuentan los puntos y deja de sumar.", "Points are counted and it stops adding up.")
+                    else if (n == 0) t("Los demás siguen.", "The others keep going.")
+                    else (if (n == 1) t("Te llevás tu punto. ", "You keep your point. ") else t("Te llevás tus $n puntos. ", "You keep your $n points. ")) +
+                        if (n == 1) t("Los demás siguen, y lo ven cuando se vuelvan a cruzar.", "The others keep going, and see it next time you meet.")
+                        else t("Los demás siguen, y los ven cuando se vuelvan a cruzar.", "The others keep going, and see them next time you meet."),
+                    color = Body, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
+                PrimaryButton(if (leave) t("Sí, me voy", "Yes, I'm leaving") else t("Sí, cerrar", "Yes, close"), onClick = if (leave) onLeave else onClose)
+                if (leave) BottomPill(t("Me fui hace un rato", "I left a while ago")) { onLeftBefore(locks.orEmpty()) }
+            }
+        }
+    }) {
+        Text(t("Tu mejor tramo", "Your best stretch"), color = Muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 28.dp))
+        Text(hhmm(best), color = Sand, fontSize = 128.sp, lineHeight = 132.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-6).sp, maxLines = 1, softWrap = false)
+        Text(pointsText(irlPoints(best)), color = Accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        // El más largo y los dos últimos, del más nuevo al más viejo.
+        val all = locks.orEmpty().filter { it.last - it.first >= 60_000 }
+        val longest = all.maxByOrNull { it.last - it.first } ?: return@Page
+        Section(t("Tus tramos", "Your stretches"), t("vale el más largo", "the longest counts"))
+        ((all - setOf(longest)).takeLast(2) + setOf(longest)).sortedByDescending { it.first }.forEach { r ->
+            val top = r == longest
+            val min = ((r.last - r.first) / 60_000).toInt()
+            Row(Modifier.padding(top = 10.dp)) {
+                Text(t("${clock(r.first)} a ${clock(r.last)}", "${clock(r.first)} to ${clock(r.last)}"), color = if (top) Sand else Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(duration(min), color = if (top) Sand else Muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Bar(min.toFloat() / best.coerceAtLeast(1), if (top) Accent else Faint)
+        }
+    }
 }
 
 // ---------- Piezas ----------
 
-/** Título fuerte arriba a la izquierda, con algo chico a la derecha. */
+/** Una pantalla de IRL: arriba volver y acciones, el título, lo que se desplaza y abajo, siempre en el mismo lugar, el botón. */
 @Composable
-private fun TopBar(title: String, right: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        right()
+private fun Page(top: @Composable RowScope.() -> Unit, title: String? = null, bottom: @Composable ColumnScope.() -> Unit = {}, body: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = top)
+        title?.let { Text(it, color = Sand, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp, modifier = Modifier.padding(top = 8.dp)) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), content = body)
+        bottom()
     }
 
 @Composable
-private fun Back(text: String, onClick: () -> Unit) = Text(text, color = Muted, fontSize = 15.sp,
-    modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp))
+private fun RowScope.Back(text: String, onClick: () -> Unit) = Box(Modifier.weight(1f)) {
+    Text("‹ $text", color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp))
+}
+
+/** Acción secundaria: borde fino, para que se vea que es un botón. */
+@Composable
+private fun Pill(text: String, onClick: () -> Unit) = Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Text(text, color = Sand, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.border(1.5.dp, Sand, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun BottomPill(text: String, onClick: () -> Unit) = Box(Modifier.padding(top = 8.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { Pill(text, onClick) }
+
+@Composable
+private fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+
+@Composable
+private fun Section(title: String, right: String = "") = Row(Modifier.padding(top = 24.dp, bottom = 6.dp).fillMaxWidth()) {
+    Text(title, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+    Text(right, color = Muted, fontSize = 13.sp)
+}
+
+@Composable
+private fun ListRow(title: String, sub: String = "", value: String = "", onClick: (() -> Unit)? = null) = Column {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Sand, fontSize = 15.sp)
+            if (sub.isNotEmpty()) Text(sub, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        if (value.isNotEmpty()) Text(value, color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (onClick != null) Text("›", color = Faint, fontSize = 16.sp)
+    }
+    Rule()
+}
+
+@Composable
+private fun RankRow(r: Rank, sub: String, mine: Boolean) = Column {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("${r.pos}", color = Muted, fontSize = 15.sp, modifier = Modifier.width(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (mine) t("Vos", "You") else r.name.ifEmpty { "?" }, color = Sand, fontSize = 15.sp, fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal)
+            if (sub.isNotEmpty()) Text(sub, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        Text(thousands(r.points), color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+    Rule()
+}
+
+@Composable
+private fun Bar(fill: Float, color: Color) = Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(12.dp).clip(CircleShape).background(Track)) {
+    Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(color))
+}
+
+@Composable
+private fun Arrow(icon: LineIcons, label: String, enabled: Boolean, shift: Int, onClick: () -> Unit) =
+    Box(Modifier.size(44.dp).offset(x = shift.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        LineIcon(icon, if (enabled) Sand else Dim, label, 22.dp)
+    }
 
 /** Aviso o error: caja suave con texto en el color de error. */
 @Composable
-private fun Notice(text: String, top: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit = {}) = Column(
-    Modifier.padding(top = top).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ErrBg).padding(horizontal = 14.dp, vertical = 12.dp),
-) {
-    Text(text, color = ErrFg, fontSize = 14.sp, lineHeight = 20.sp)
-    content()
-}
+private fun Notice(text: String) = Text(text, color = ErrFg, fontSize = 14.sp, lineHeight = 20.sp,
+    modifier = Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ErrBg).padding(horizontal = 14.dp, vertical = 12.dp))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InfoBox(text: String) = Text(text, color = Body, fontSize = 14.sp, lineHeight = 20.sp,
-    modifier = Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card).padding(horizontal = 14.dp, vertical = 12.dp))
-
-/** Número grande con su unidad al lado. */
-@Composable
-private fun BigNumber(n: String, unit: String, color: Color = Sand, size: Int = 96) =
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(n, color = color, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-size / 20).sp)
-        Text(unit, color = Muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = (size / 7).dp))
-    }
-
-/** Fila de dos líneas con valor a la derecha. */
-@Composable
-private fun Row2(
-    title: String, sub: String, subColor: Color, value: String, valueColor: Color = Sand,
-    bold: Boolean = false, live: Boolean = false, onClick: (() -> Unit)? = null,
-) = Column {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Sand, fontSize = 15.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
-            if (sub.isNotEmpty()) Text(sub, color = subColor, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-        }
-        // En curso: el punto naranja y la palabra, como en la sesión y el modo mesa.
-        if (live) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
-            Text(t("En curso", "In progress"), color = Sand, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
-        }
-        else if (value.isNotEmpty()) Text(value, color = valueColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        if (onClick != null) Text("›", color = Faint, fontSize = 16.sp)
-    }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-}
-
-@Composable
-private fun IrlConfirm(title: String, body: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
-    onDismissRequest = onNo,
-    containerColor = SheetBg,
-    title = { Text(title, color = Sand, fontWeight = FontWeight.SemiBold) },
-    text = { Text(body, color = Body) },
-    confirmButton = { TextButton(onYes) { Text(yes, color = Sand, fontWeight = FontWeight.SemiBold) } },
-    dismissButton = { TextButton(onNo) { Text(no, color = Muted) } },
-)
-
-/** Lo que me toca en una juntada. */
-private fun Final.mine(me: String) = outcome(this).firstOrNull { it.id == me }
-
-// ---------- Pantallas ----------
-
-/** Sin grupos: crear el primero o entrar al de otro. */
-@Composable
-private fun IrlEmpty(s: Snapshot, open: (Sheet) -> Unit, notice: String?, onJoin: () -> Unit, onCreate: (nick: String, name: String) -> Unit) {
-    var nick by remember { mutableStateOf(s.nickname.orEmpty()) }
-    var name by remember { mutableStateOf("") }
-    TopBar("IRL") { TextLink(t("Cómo funciona", "How it works")) { open(Sheet.RondaRules) } }
-    Row(Modifier.padding(top = 24.dp)) {
-        Text(t("Juntá\na tu gente", "Get your\npeople together"), color = Sand, fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp)
-        Text(".", color = Accent, fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Bottom))
-    }
-    Text(t("Si alguien se pasa de redes, esos puntos van al pozo del grupo. Se reparte solo cuando se juntan en persona.",
-        "Go over on social media and those points go into the group pot. It's only split when you meet in person."),
-        color = Body, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 12.dp, bottom = 28.dp))
-    // Con nombre ya elegido no se pregunta de nuevo: se cambia en Ajustes.
-    if (s.nickname == null) {
-        NameField(nick) { nick = it }
-        Spacer(Modifier.height(12.dp))
-    }
-    NameField(name, t("Nombre del grupo", "Group name")) { name = it }
-    Spacer(Modifier.height(32.dp))
-    PrimaryButton(t("Crear grupo", "Create group"), enabled = cleanName(name).isNotEmpty() && cleanName(nick).isNotEmpty()) { onCreate(nick, name) }
-    TextAction(t("Me sumo a una juntada", "Join a hangout"), onJoin)
-    notice?.let { Notice(it, top = 4.dp) }
-    Spacer(Modifier.height(12.dp))
-}
-
-/** La pestaña IRL sin grupo abierto: tus grupos, crear uno o sumarte a una juntada. */
-@Composable
-private fun IrlGroups(s: Snapshot, open: (Sheet) -> Unit, notice: String?, onOpen: (String) -> Unit, onNew: () -> Unit, onJoin: () -> Unit) {
-    TopBar("IRL") { TextLink(t("Cómo funciona", "How it works")) { open(Sheet.RondaRules) } }
-    Spacer(Modifier.height(24.dp))
-    BigNumber("${s.rondaLedger.sumOf { it.amount }}", t("ganados en juntadas", "won at hangouts"))
-    Spacer(Modifier.height(20.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-    s.groups.forEach { g ->
-        val last = g.meetings.firstOrNull()
-        val (sub, subColor) = when {
-            g.pending != null -> t("falta escanear el código final", "final code not scanned yet") to ErrFg
-            last != null -> t("${last.members.size} personas · última juntada ${ago(last.to)}", "${last.members.size} people · last hangout ${ago(last.to)}") to Muted
-            else -> t("todavía sin juntadas", "no hangouts yet") to Muted
-        }
-        val debt = g.sinceSettle.second
-        val delta = last?.mine(s.myId)?.delta
-        Row2(g.name, sub, subColor,
-            if (debt > 0) t("ponés $debt", "you put in $debt") else delta?.let(::signed).orEmpty(),
-            if (debt <= 0 && (delta ?: 0) > 0) Accent else Sand, bold = true, live = g.juntada != null) { onOpen(g.id) }
-    }
-    Spacer(Modifier.height(32.dp))
-    PrimaryButton(t("Nuevo grupo", "New group"), onClick = onNew)
-    // Para entrar al grupo de otro: escanear el código de quien arranca la juntada.
-    TextAction(t("Me sumo a una juntada", "Join a hangout"), onJoin)
-    notice?.let { Notice(it, top = 4.dp) }
-    Spacer(Modifier.height(12.dp))
-}
-
-@Composable
-private fun NewGroup(onBack: () -> Unit, onCreate: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    val ok = cleanName(name).isNotEmpty()
-    Back("‹ IRL", onBack)
-    Text(t("Nuevo grupo", "New group"), color = Sand, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp,
-        modifier = Modifier.padding(top = 24.dp, bottom = 28.dp))
-    NameField(name, t("Nombre del grupo", "Group name")) { name = it }
-    Text("${name.length}/20", color = Faint, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-    Text(t("Invitalos con un link o que escaneen tu código en la primera juntada. Nadie necesita cuenta.",
-        "Invite them with a link, or they scan your code at the first hangout. Nobody needs an account."),
-        color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 12.dp))
-    Spacer(Modifier.height(40.dp))
-    PrimaryButton(t("Crear grupo", "Create group"), enabled = ok) { onCreate(name) }
-    Text(if (ok) "" else t("Ponele un nombre al grupo.", "Give the group a name."), color = Faint, fontSize = 13.sp, textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 18.dp))
-}
-
-@Composable
-private fun RondaHome(
-    s: Snapshot, g: GroupView, open: (Sheet) -> Unit, notice: String?,
-    onArrived: () -> Unit, onBack: () -> Unit, onStart: () -> Unit, onJoin: () -> Unit, onShowLast: (Final) -> Unit,
-    onScanPending: (Pending) -> Unit, onInvite: () -> Unit, onLeave: () -> Unit,
-) {
-    val (earned, debt) = g.sinceSettle
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Back("‹ IRL", onBack) }
-        TextLink(t("Invitar", "Invite"), onInvite)
-        TextLink(t("Cómo funciona", "How it works")) { open(Sheet.RondaRules) }
-    }
-    Text(g.name, color = Sand, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp, modifier = Modifier.padding(top = 8.dp))
-    g.pending?.let { p ->
-        Notice(t("Te quedó sin terminar la juntada del ${p.at.date().label("EEEE").lowercase()}: falta que escanees el código final. " +
-            "Pedíselo a ${p.host}: lo puede mostrar de nuevo desde el grupo.",
-            "Your ${p.at.date().label("EEEE")} hangout isn't finished: you still need to scan the final code. " +
-            "Ask ${p.host}: they can show it again from the group.")) {
-            Text(t("Escanear el código final", "Scan the final code"), color = Bg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 10.dp).heightIn(min = 40.dp).clip(CircleShape).background(Sand)
-                    .clickable(role = Role.Button) { onScanPending(p) }.padding(horizontal = 16.dp, vertical = 11.dp))
+private fun BottomSheet(onDismiss: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) =
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = SheetBg) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
+            Text(title, color = Sand, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, modifier = Modifier.padding(bottom = 8.dp))
+            content()
         }
     }
-    notice?.let { Notice(it) }
-    Text(t("Desde la última juntada", "Since the last hangout"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 20.dp))
-    BigNumber("$earned", t("ganados", "earned"))
-    Text(if (debt > 0) t("Ponés $debt en el pozo", "You put $debt into the pot") else t("No ponés nada en el pozo", "You put nothing into the pot"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-    // La última juntada: lo único del grupo que este celu sabe de los demás.
-    g.meetings.firstOrNull()?.let { last ->
-        Spacer(Modifier.height(24.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        outcome(last).sortedByDescending { it.delta }.forEachIndexed { i, o ->
-            val mine = o.id == s.myId
-            Column {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", color = Faint, fontSize = 13.sp, modifier = Modifier.width(20.dp))
-                    Text(if (mine) t("Vos", "You") else o.name, color = Sand, fontSize = 15.sp,
-                        fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    Text(why(o), color = Muted, fontSize = 13.sp)
-                    Text(signed(o.delta), color = if (o.delta > 0) Accent else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-            }
-        }
-    }
-    if (g.meetings.isNotEmpty()) {
-        Text(t("Juntadas", "Hangouts"), color = Faint, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        g.meetings.take(5).forEach { f ->
-            val mine = f.mine(s.myId)
-            val detail = t("${f.members.size} personas", "${f.members.size} people") + when {
-                (mine?.fine ?: 0) > 0 -> t(" · desbloqueaste ${times(mine!!.fine / UNLOCK_FINE)}", " · you unlocked ${times(mine!!.fine / UNLOCK_FINE)}")
-                f.from > 0 -> t(" · juntada de ${duration(((f.to - f.from) / 60_000).toInt())}", " · ${duration(((f.to - f.from) / 60_000).toInt())} hangout")
-                else -> ""
-            }
-            Row2(f.to.date().label("EEEE d"), detail, Muted, mine?.let { signed(it.delta) }.orEmpty(),
-                if ((mine?.delta ?: 0) > 0) Accent else Sand) { open(Sheet.Meeting(f)) }
-        }
-        TextLink(t("Mostrar el código final de la última ›", "Show the last final code ›")) { onShowLast(g.meetings.first()) }
-    }
-    Spacer(Modifier.height(32.dp))
-    PrimaryButton(t("Empezar juntada", "Start hangout"), onClick = onStart)
-    Text(t("Vos la arrancás y la terminás. Los demás se suman escaneando tu código.", "You start it and you finish it. Everyone else joins by scanning your code."),
-        color = Muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-    TextAction(t("Me sumo a una juntada", "Join a hangout"), onJoin)
-    TextAction(t("Llegué, ya habían arrancado", "I'm here, they'd already started"), onArrived)
-    TextAction(t("Salir del grupo", "Leave group"), onLeave)
-    Spacer(Modifier.height(12.dp))
-}
-
-/** Llegué tarde: queda anotada la hora y nadie tiene que abrir su celu. Los demás me ven recién al cierre. */
-@Composable
-private fun Arrived(g: GroupView, at: Long, notice: String?, near: Boolean, onBack: () -> Unit, onScan: () -> Unit, onCancel: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Back("‹ ${g.name}", onBack) }
-        TextLink(t("Cancelar", "Cancel"), onCancel)
-    }
-    Text(t("Llegaste a las", "You got here at"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
-    Text(at.clock(), color = Sand, fontSize = 96.sp, lineHeight = 96.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-4).sp)
-    Text(t("Contás desde ahora. Dejá el celu.", "You count from now. Put your phone down."), color = Sand, fontSize = 17.sp, modifier = Modifier.padding(top = 12.dp))
-    Text(if (near) t("Cuando terminen, abrí IRL: te sumás solo al reparto.", "When they finish, open IRL: you're added to the split on your own.")
-        else t("Cuando terminen, escaneá el código de quien la arrancó.", "When they finish, scan the code of whoever started it."),
-        color = Muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
-    notice?.let { Notice(it) }
-    Spacer(Modifier.height(28.dp))
-    TextAction(if (near) t("¿No conecta? Usar QR", "Not connecting? Use QR") else t("Escanear el código", "Scan the code"), onScan)
-}
-
-/** Juntada en curso, en modo mesa: el tiempo juntos, la meta del grupo y cómo se cierra. */
-@Composable
-private fun Juntada(
-    g: GroupView, j: Juntada, notice: String?, near: Boolean, inside: String?, onBack: () -> Unit, onCancel: () -> Unit, onFinish: () -> Unit,
-    onShowCode: () -> Unit, onScanFinal: () -> Unit,
-) = Night {
-    val ctx = LocalContext.current
-    val from = j.from
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var locks by remember { mutableStateOf<List<LongRange>>(emptyList()) }
-    LaunchedEffect(from) {
-        while (true) {
-            now = System.currentTimeMillis()
-            locks = withContext(Dispatchers.Default) { lockedBetween(ctx, j.since, now) }
-            delay(30_000)
-        }
-    }
-    val min = ((now - from) / 60_000).toInt().coerceAtLeast(0)
-    // Con este celu solo se sabe lo propio: la meta avanza con lo que estuve bloqueado. Al cerrar se cruza con los demás.
-    val lockedMin = (locks.sumOf { it.last - it.first } / 60_000).toInt()
-    val goalMin = (GROUP_GOAL_MS / 60_000).toInt()
-    // Va dentro de la pantalla de IRL, que se desplaza: con un alto mínimo, lo de cerrar queda abajo de todo.
-    val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 140).dp
-    Column(Modifier.fillMaxWidth().heightIn(min = tall), verticalArrangement = Arrangement.SpaceBetween) {
-      Column {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = t("Volver al grupo", "Back to the group"), onClick = onBack),
-                verticalAlignment = Alignment.CenterVertically) {
-                LineIcon(LineIcons.BACK, Muted, "", 18.dp)
-                Text(g.name, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
-            }
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Accent))
-            Text(t("En curso", "In progress"), color = Sand, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
-        }
-        Text(t("Juntos sin celu", "Together, phones down"), color = Muted, fontSize = 17.sp, modifier = Modifier.padding(top = 32.dp))
-        Text("${min / 60}:${"%02d".format(min % 60)}", color = Sand, fontSize = 128.sp, lineHeight = 132.sp, fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-6).sp, maxLines = 1)
-        Text(if (j.mine) t("La arrancaste vos a las ${from.clock()}", "You started it at ${from.clock()}")
-            else t("La arrancó ${hostName(j.host)} a las ${from.clock()}", "${hostName(j.host)} started it at ${from.clock()}"),
-            color = Muted, fontSize = 14.sp)
-        if (j.since > from) Text(t("Llegaste a las ${j.since.clock()}: contás desde ahí.", "You got here at ${j.since.clock()}: you count from then."), color = Muted, fontSize = 14.sp)
-        Row(Modifier.padding(top = 32.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Meta del grupo: 2 h", "Group goal: 2 h"), color = Sand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(if (lockedMin >= goalMin) t("llegaste", "you're there") else t("faltan ${duration(goalMin - lockedMin)}", "${duration(goalMin - lockedMin)} to go"), color = Muted, fontSize = 15.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(goalMin / 30) { i ->
-                Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(Track)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((lockedMin / 30f - i).coerceIn(0f, 1f)).background(Accent))
-                }
-            }
-        }
-        Text(t("Avanza con tu celu bloqueado. Al cerrar se ve si aguantaron todos.", "It moves while your phone is locked. When you close, you'll see if everyone held out."),
-            color = Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
-        // Si estoy mirando esto, desbloqueé: cada vez que lo agarré después de haberlo dejado paga.
-        if (locks.isNotEmpty()) Text(if (locks.size == 1) t("Lo agarraste 1 vez. Cada vez pone $UNLOCK_FINE en el pozo.", "You picked it up once. Each time puts $UNLOCK_FINE into the pot.")
-            else t("Lo agarraste ${locks.size} veces. Cada vez pone $UNLOCK_FINE en el pozo.", "You picked it up ${locks.size} times. Each time puts $UNLOCK_FINE into the pot."),
-            color = Accent, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 20.dp))
-        inside?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp)) }
-        notice?.let { Notice(it) }
-      }
-      Column(Modifier.padding(top = 40.dp)) {
-        // Ya le mostré mi código al anfitrión: solo falta su código final.
-        if (g.pending?.mine?.nonce == j.nonce) {
-            PrimaryButton(t("Escanear el código final", "Scan the final code"), onClick = onScanFinal)
-            TextAction(t("Mostrar mi código de nuevo", "Show my code again"), onFinish)
-        } else {
-            Text(t("Bloqueá el celu y disfrutá la juntada.", "Lock your phone and enjoy the hangout."), color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
-            HoldButton(t("Mantené apretado para cerrar", "Hold to close"), onFinish)
-            if (near) Text(t("Cuando la cierren, el resultado le llega a cada uno.", "When it's closed, the result reaches everyone."),
-                color = Faint, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            if (j.mine) TextAction(t("Mostrar el código para que se sume alguien", "Show the code so someone can join"), onShowCode)
-        }
-        TextAction(t("Cancelar la juntada", "Cancel the hangout"), onCancel)
-      }
-    }
-}
-
-@Composable
-private fun RondaDone(st: Step.Done, me: String, groupName: String, open: (Sheet) -> Unit, onOk: () -> Unit, onRetry: () -> Unit) {
-    val f = st.final
-    val ctx = LocalContext.current
-    if (f == null) {
-        TopBar(t("No se pudo cerrar · $groupName", "Couldn't close · $groupName"))
-        Notice((st.error?.let { "$it " } ?: "") + t("No se perdió nada: tus puntos, el pozo y la juntada siguen guardados en cada celu. " +
-            "Vuelvan a cerrar la juntada y sale el mismo reparto.",
-            "Nothing was lost: your points, the pot and the hangout are still saved on every phone. Close the hangout again and you'll get the same split."))
-        Spacer(Modifier.height(32.dp))
-        PrimaryButton(t("Volver a la juntada", "Back to the hangout"), onClick = onRetry)
-        return
-    }
-    val rows = outcome(f).sortedByDescending { it.delta }
-    val mine = rows.firstOrNull { it.id == me }
-    Text("$groupName · " + f.to.date().label("EEEE d").lowercase(loc), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 20.dp))
-    if (f.from > 0) {
-        val together = (togetherMs(f) / 60_000).toInt()
-        val goal = (GROUP_GOAL_MS / 60_000).toInt()
-        val made = together >= goal
-        Text(buildAnnotatedString {
-            append(if (made) t("Lo lograron", "You made it") else t("Casi", "So close"))
-            withStyle(SpanStyle(color = Accent)) { append(".") }
-        }, color = Sand, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2.5).sp, modifier = Modifier.padding(top = 12.dp))
-        Text(if (made) t("${duration(together)} juntos con todos los celus bloqueados. Llegaron a la meta del grupo.",
-                "${duration(together)} together with every phone locked. You reached the group goal.")
-            else t("${duration(together)} juntos con todos los celus bloqueados. Faltaron ${duration(goal - together)} para la meta del grupo.",
-                "${duration(together)} together with every phone locked. ${duration(goal - together)} short of the group goal."),
-            color = Muted, fontSize = 17.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
-    } else Text(t("Cuenta saldada", "Settled up"), color = Sand, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, modifier = Modifier.padding(top = 12.dp))
-
-    // La figura: no lo tocó y es quien más se llevó. El que más lo agarró: quien más puso por desbloquear.
-    val star = star(rows)
-    val worst = rows.filter { it.fine > 0 }.maxByOrNull { it.fine }
-    if (star != null || worst != null) Row(Modifier.padding(top = 24.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        star?.let { Award(t("La figura", "The star"), it.name, t("Ni lo tocó", "Didn't touch it"), dark = true) }
-        worst?.let {
-            Award(t("El que más lo agarró", "Picked it up most"), it.name,
-                times(it.fine / UNLOCK_FINE) + " · " + if (it.id == me) t("pusiste ${it.fine}", "you put ${it.fine}") else t("puso ${it.fine}", "put ${it.fine}"), dark = false)
-        }
-    }
-
-    Text(t("La juntada", "The hangout"), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 28.dp, bottom = 6.dp))
-    rows.forEachIndexed { i, o ->
-        val own = o.id == me
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (own) Card else Color.Transparent).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("${i + 1}", color = Muted, fontSize = 14.sp, modifier = Modifier.width(28.dp))
-            Text(o.name.ifEmpty { "?" }, color = Sand, fontSize = 17.sp, fontWeight = if (own) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(points(o.delta), color = if (o.delta < 0) Muted else Sand, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-    mine?.let {
-        Row(Modifier.padding(top = 8.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { open(Sheet.Meeting(f)) }, verticalAlignment = Alignment.CenterVertically) {
-            Text(t("De dónde sale tu ${points(it.delta)}", "Where your ${points(it.delta)} comes from"), color = Sand, fontSize = 16.sp)
-            LineIcon(LineIcons.NEXT, Sand, "", 16.dp)
-        }
-    }
-    Spacer(Modifier.height(32.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { OutlineButton(t("Compartir", "Share")) { shareCard(ctx, potCard(f, groupName, me)) } }
-        Box(Modifier.weight(1f)) { PrimaryButton(t("Listo", "Done"), onClick = onOk) }
-    }
-    Spacer(Modifier.height(12.dp))
-}
-
-/** Tarjeta de un premio de la juntada: la figura en tinta, el otro en blanco. */
-@Composable
-private fun RowScope.Award(title: String, name: String, sub: String, dark: Boolean) = Column(
-    Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (dark) Sand else Card).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
-) {
-    val soft = if (dark) Bg.copy(alpha = 0.7f) else Muted
-    Text(title, color = soft, fontSize = 14.sp)
-    Box(Modifier.padding(vertical = 4.dp).size(40.dp).clip(CircleShape).background(if (dark) Accent else Track), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase().ifEmpty { "?" }, color = if (dark) Color(0xFF121212) else Sand, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-    }
-    Text(name.ifEmpty { "?" }, color = if (dark) Bg else Sand, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    Text(sub, color = soft, fontSize = 14.sp, lineHeight = 19.sp)
-}
-
-internal fun why(o: Outcome) = buildList {
-    if (o.share > 0) add(t("pozo +${o.share}", "pot +${o.share}"))
-    if (o.bonus > 0) add(t("juntada +${o.bonus}", "hangout +${o.bonus}"))
-    if (o.fine > 0) add(t("desbloqueos −${o.fine}", "unlocks −${o.fine}"))
-}.joinToString(" · ").ifEmpty { t("sin cambios", "no change") }
-
-/** Un paso de la juntada: en qué paso va, qué hacer, el QR (si hay que mostrar uno) y lo que se puede tocar. */
-@Composable
-private fun QrStep(
-    label: String?, title: String, sub: String?, code: String?, notice: String?,
-    back: String, onCancel: () -> Unit, actions: @Composable ColumnScope.() -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Back(back, onCancel) }
-        label?.let { Text(it, color = Muted, fontSize = 13.sp) }
-    }
-    Text(title, color = Sand, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp,
-        modifier = Modifier.padding(top = 12.dp))
-    sub?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp)) }
-    code?.let { Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) { OffQr(it) } }
-    notice?.let { Notice(it) }
-    Spacer(Modifier.height(16.dp))
-    Column(content = actions)
-    Spacer(Modifier.height(20.dp))
-}
 
 // ---------- QR ----------
-
-/**
- * Cámara abierta en la pantalla que lee códigos seguidos, para que el anfitrión no toque nada entre uno y otro.
- * Pide el permiso de cámara; devuelve false si no lo dieron (queda el lector de Google, que no lo necesita).
- */
-@Composable
-private fun ContinuousScanner(onScanned: (String) -> Unit): Boolean {
-    val ctx = LocalContext.current
-    var granted by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
-    if (!granted) return false
-    val latest by rememberUpdatedState(onScanned)
-    // El lector manda el mismo código muchas veces por segundo mientras lo tiene enfrente.
-    var last by remember { mutableStateOf<String?>(null) }
-    val view = remember {
-        DecoratedBarcodeView(ctx).apply {
-            barcodeView.decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
-            setStatusText("")
-            decodeContinuous(BarcodeCallback { r -> r.text?.takeIf { it != last }?.let { last = it; latest(it) } })
-        }
-    }
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) view.resume()
-            if (e == Lifecycle.Event.ON_PAUSE) view.pause()
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs); view.pause() }
-    }
-    AndroidView({ view }, Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp).height(272.dp).clip(RoundedCornerShape(24.dp)))
-    return true
-}
 
 private val QrInk = Color(0xFF111111)
 
@@ -943,11 +866,11 @@ private fun OffQr(text: String) {
     }
     val shape = RoundedCornerShape(24.dp)
     Box(
-        Modifier.size(272.dp).clip(shape).background(Color.White).border(1.dp, Color(0x1F000000), shape).padding(20.dp)
-            .semantics { contentDescription = t("Código QR de la juntada", "Hangout QR code") },
+        Modifier.padding(top = 24.dp).fillMaxWidth().height(294.dp).clip(shape).background(Color.White).border(1.dp, Color(0x1F000000), shape)
+            .semantics { contentDescription = t("Código QR", "QR code") },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.size(254.dp)) {
             val n = m.width
             val cell = size.minDimension / n
             // Sin huecos ni redondeo ni color: con eso el lector de Google no lo encontraba.

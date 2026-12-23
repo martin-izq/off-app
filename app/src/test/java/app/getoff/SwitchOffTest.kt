@@ -97,7 +97,7 @@ class SwitchOffTest {
     }
 
     @Test fun oldMeetingsBecomePeopleWithoutPoints() {
-        val f = Final("n", "g", at(10, 1), at(10, 2), listOf(Member("me", "Yo", 5, 9), Member("ana", "Ana", 30, 0)))
+        val f = decodeMeeting("D4|F|n|g|${at(10, 1)}|${at(10, 2)}|me,Yo,5,9,0-30;40-60,~ana,Ana,30,0,,12")!!
         val b = bookFrom(mapOf("g" to listOf(f), "h" to emptyList()), "me")
         assertEquals(mapOf(Scope("g") to mapOf("ana" to 0)), b.standings)
         assertEquals(mapOf("ana" to Person("Ana", at(10, 2))), b.people)
@@ -112,7 +112,8 @@ class SwitchOffTest {
         ).forEach { assertEquals(it, decodeSo(encode(it))) }
         val bad = listOf("", "hola", "D4|S|a|b|1|c|d", "D5|G|", "D5|S||g|n|1|a|b|0", "D5|R|s|g|n|1|2|", "D5|R|s|g|n|9|2|a,A,1,0,1,1,1", "D5|R|s|g|n|1|2|a,A,-5,0,1,1,1", "D5|X|s")
         bad.forEach { assertNull(it, decodeSo(it)) }
-        assertEquals("un código viejo avisa que hay que actualizar", null, decode(encode(CloseCode(s))))
+        assertEquals(listOf(true, false, false), listOf("D4|S|a", encode(CloseCode(s)), "hola").map(::otherVersion))
+        assertNull("D1 cobraba distinto", decodeMeeting("D1|F|n|g|1|2|me,Yo,5,9,"))
     }
 
     @Test fun namesCannotBreakTheFormat() {

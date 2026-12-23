@@ -13,7 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-// Tarjetas para compartir en historias (9:16): un pozo saldado y el año. La semana tiene sus propias, en WeekCards.kt.
+// Tarjetas para compartir en historias (9:16): un ranking, un resultado y el año. La semana tiene sus propias, en WeekCards.kt.
 
 /** La landing (GitHub Pages): lo que se ve en las tarjetas. Sin Play Store, de ahí se baja el APK. */
 const val LANDING = "martin-izq.github.io/off-app"
@@ -31,21 +31,14 @@ private fun offTime(days: List<Day>): String {
     return if (min < 60) "$min min" else "${min / 60} h"
 }
 
-fun potCard(f: Final, group: String, me: String): ShareCard {
-    val all = outcome(f).sortedByDescending { it.delta }
-    val together = f.from > 0
-    val pot = f.members.sumOf { it.debt } + all.sumOf { it.fine }
-    val rows = all.take(4).map { (if (it.id == me) t("Vos", "You") else it.name) to signed(it.delta) } +
-        listOfNotNull(all.filter { it.fine > 0 }.maxByOrNull { it.fine }?.let {
-            t("Más desbloqueos", "Most unlocks") to (if (it.id == me) t("vos", "you") else it.name)
-        })
-    return ShareCard(
-        t("$group · cuenta saldada", "$group · settled up"),
-        if (together) duration(((f.to - f.from) / 60_000).toInt()) else "$pot",
-        if (together) t("juntos, celus bloqueados", "together, phones locked") else t("puntos en el pozo", "points in the pot"),
-        rows.take(5),
-    )
+// ponytail: tarjeta simple hasta que estén los cuatro diseños de IRL (etapa 4).
+fun rankCard(eyebrow: String, rows: List<Rank>, me: String) = rows.firstOrNull { it.id == me }.let { mine ->
+    ShareCard(eyebrow, mine?.let { ordinal(it.pos) } ?: "${rows.size}",
+        mine?.let { t("con ${it.points} puntos IRL", "with ${it.points} IRL points") } ?: t("personas", "people"), rows.map { it.name to "${it.points}" })
 }
+
+fun resultCard(s: SwitchOff, me: String) = ShareCard(s.title(), duration(s.players.firstOrNull { it.id == me }?.bestMin ?: 0),
+    t("sin agarrar el celu", "without picking up my phone"), s.result().filter { it.bestMin != null }.map { it.name to duration(it.bestMin!!) })
 
 /** El año de «Tu año off»: se ofrece en diciembre y hasta el 15 de enero. Null el resto del año. */
 fun wrappedYear(today: LocalDate): Int? = when {

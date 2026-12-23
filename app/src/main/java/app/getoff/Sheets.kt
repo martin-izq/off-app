@@ -78,8 +78,7 @@ sealed interface Sheet {
     data object Streak : Sheet
     data object Settings : Sheet
     data object Rules : Sheet
-    data object RondaRules : Sheet
-    data class Meeting(val f: Final) : Sheet
+    data object IrlRules : Sheet
     data class Day(val date: LocalDate) : Sheet
     data class ShareWeek(val monday: LocalDate) : Sheet
     /** «Tu año off»: no es una hoja, ocupa toda la pantalla. */
@@ -98,8 +97,7 @@ fun SheetContent(sheet: Sheet, s: Snapshot, open: (Sheet?) -> Unit, onChanged: (
             Sheet.Streak -> StreakSheet(s)
             Sheet.Settings -> SettingsSheet(s, open, onChanged)
             Sheet.Rules -> { SheetTitle(t("Cómo se suma", "How points work")); RulesList() }
-            Sheet.RondaRules -> RondaRulesSheet()
-            is Sheet.Meeting -> MeetingSheet(sheet.f, s.myId)
+            Sheet.IrlRules -> IrlRulesSheet()
             is Sheet.Day -> DaySheet(sheet.date, s)
             is Sheet.ShareWeek -> ShareWeekSheet(s, sheet.monday)
             is Sheet.Wrapped -> {}
@@ -319,13 +317,6 @@ private fun SocialDetail(s: Snapshot) {
         less > 0 -> t("$less menos que tu promedio. Se suma a la noche.", "$less under your average. Added tonight.")
         else -> t("${-less} más que tu promedio. Esta noche no suma.", "${-less} over your average. Nothing to add tonight.")
     }, d.unlocks, avg, faint = true) // a la noche: todavía no está en el total
-    if (s.groups.isNotEmpty() && d.socialPenalty > 0) {
-        val names = s.groups.map { it.name }.let { if (it.size == 1) it[0] else it.dropLast(1).joinToString(", ") + t(" y ", " and ") + it.last() }
-        Text(if (s.groups.size == 1) t("Van ${d.socialPenalty} al pozo de $names. Se reparte en la próxima juntada.", "${d.socialPenalty} go into the $names pot. It's split at the next hangout.")
-            else t("Van ${d.socialPenalty} al pozo de cada grupo: $names. Cada pozo se reparte en su próxima juntada.", "${d.socialPenalty} go into each group's pot: $names. Each pot is split at its next hangout."),
-            color = Sand, fontSize = 15.sp, lineHeight = 21.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp))
-    }
 }
 
 // ---------- Meta ----------
@@ -402,7 +393,7 @@ private fun LevelSheet(s: Snapshot) {
         }
     }
     Hairline()
-    Note(t("Tu nivel nunca baja, aunque pierdas puntos en una juntada.", "Your level never drops, even if you lose points at a hangout."))
+    Note(t("Tu nivel nunca baja.", "Your level never drops."))
 }
 
 // ---------- Racha ----------
@@ -642,37 +633,22 @@ internal fun Confirm(title: String, body: String, yes: String, onYes: () -> Unit
 // ---------- IRL ----------
 
 @Composable
-private fun RondaRulesSheet() {
-    SheetTitle(t("Cómo funciona IRL", "How IRL works"))
+private fun IrlRulesSheet() {
+    SheetTitle(t("Cómo funciona", "How it works"))
     listOf(
-        t("Si alguien se pasa de redes, esos puntos van al pozo de cada uno de sus grupos.", "Go over on social media and those points go into the pot of each of your groups."),
-        t("El pozo se reparte solo en persona, entre los presentes, según lo que ganó cada uno.", "The pot is only split in person, among those present, by what each one earned."),
-        t("En una juntada, cada 30 min con todos los celus bloqueados vale doble. Cada desbloqueo pone $UNLOCK_FINE en el pozo.", "At a hangout, every 30 min with every phone locked counts double. Every unlock puts $UNLOCK_FINE into the pot."),
-        t("El QR se escanea una vez, para entrar al grupo. Después los celus cercanos se suman y se reparten solos. Si no conectan, queda el QR.",
-            "You scan the QR once, to join the group. After that, nearby phones join and settle on their own. If they don't connect, use the QR."),
-        t("Sin servidor: todo va de celu a celu.", "No server: everything goes phone to phone."),
-    ).forEachIndexed { i, t ->
-        Hairline()
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-            Text("${i + 1}", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(24.dp))
-            Text(t, color = Sand, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+        t("Dejen los celus", "Put your phones down") to t("1 punto cada $MIN_PER_IRL_POINT min sin agarrar el celu, con tu gente.", "1 point for every $MIN_PER_IRL_POINT min without picking up your phone, with your people."),
+        t("Vale tu tramo más largo", "Your longest stretch counts") to t("Si lo desbloqueás, ese tramo se corta. Dejalo de nuevo y arranca otro.", "Unlocking ends that stretch. Put it down again and a new one starts."),
+        t("Mirar la hora no corta", "Checking the time is fine") to t("Tampoco sacar una foto con el celu bloqueado.", "So is taking a photo with your phone locked."),
+        t("También suman a tu total", "They add to your total too") to t("Cada punto IRL es un punto off.", "Every IRL point is an off point."),
+        t("Cada switch off es de un grupo", "Each switch off belongs to one group") to t("Suma en ese ranking. Quien está de visita suma solo en su total.", "It counts in that ranking. Guests only add to their own total."),
+        t("Se actualiza en persona", "It updates in person") to t("Los puntos de los demás te llegan cuando se cruzan.", "You get everyone else's points when you meet."),
+    ).forEachIndexed { i, (title, body) ->
+        if (i > 0) Hairline()
+        Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Sand, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(body, color = Body, fontSize = 15.sp, lineHeight = 21.sp)
         }
     }
-    Hairline()
-}
-
-@Composable
-private fun MeetingSheet(f: Final, me: String) {
-    val at = java.time.Instant.ofEpochMilli(f.to).atZone(java.time.ZoneId.systemDefault())
-    Text(at.toLocalDate().label("EEEE d MMM") + " · " + at.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
-        color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
-    val rows = outcome(f).sortedByDescending { it.delta }
-    val mine = rows.firstOrNull { it.id == me }
-    if (mine != null) Big(signed(mine.delta), t("para vos", "for you"), if (mine.delta > 0) Accent else Sand)
-    if (f.from > 0) Text(t("Juntada de ${duration(((f.to - f.from) / 60_000).toInt())}", "${duration(((f.to - f.from) / 60_000).toInt())} hangout"), color = Muted, fontSize = 14.sp,
-        modifier = Modifier.padding(top = 8.dp))
-    Label(t("${rows.size} presentes", "${rows.size} present"))
-    rows.forEachIndexed { i, o -> Source(null, o.name, why(o), signed(o.delta), last = i == rows.lastIndex) }
 }
 
 /** Las reglas de puntos para el onboarding. */

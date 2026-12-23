@@ -143,7 +143,7 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
             d.date in s.frozen -> t("comodín", "free pass")
             d.date == today -> t("en curso", "in progress")
             else -> t("sin meta", "no goal")
-        } + if (d.date in irl) t(" · juntada", " · hangout") else ""
+        } + if (d.date in irl) " · switch off" else ""
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button) { show(Sheet.Day(d.date)) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(16.dp)) { if (d.met) LineIcon(LineIcons.CHECK, Accent, "", 16.dp) }

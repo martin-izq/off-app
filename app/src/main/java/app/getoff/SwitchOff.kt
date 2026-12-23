@@ -5,7 +5,6 @@ import java.time.YearMonth
 import java.time.ZoneId
 
 // Switch off: juntarse y dejar el celu. Cada celu calcula lo suyo y lo cuenta a los demás cuando se cruzan.
-// Reemplaza a la juntada con pozo de Ronda.kt, que sale cuando las pantallas nuevas estén.
 
 const val MIN_PER_IRL_POINT = 10
 
@@ -86,7 +85,7 @@ data class IrlBook(
      */
     fun add(s: SwitchOff, me: String): IrlBook {
         val old = log.firstOrNull { it.id == s.id }
-        val players = merge(old?.players.orEmpty(), s.players, me)
+        val players = mergePlayers(old?.players.orEmpty(), s.players, me)
         val merged = (old ?: s).copy(players = players)
         val others = s.players.filter { it.id != me && it.bestMin != null }
         val st = standings.toMutableMap()
@@ -121,11 +120,21 @@ data class IrlBook(
             .sortedWith(compareBy({ it.pos }, { it.name.lowercase() }))
     }
 
+    /** Alguien que conocí por QR. Con `group`, entra al ranking de ese grupo, por ahora sin puntos. */
+    fun know(id: String, name: String, now: Long, group: String = ""): IrlBook = copy(
+        people = people + (id to Person(name.ifEmpty { people[id]?.name.orEmpty() }, now)),
+        standings = if (group.isEmpty()) standings else standings + (Scope(group) to (mapOf(id to 0) + standings[Scope(group)].orEmpty())),
+    )
+
+    /** Los meses en que hubo algo, del más viejo al más nuevo. */
+    fun months(): List<YearMonth> = (log.map { it.month } + standings.filterValues { v -> v.values.any { it > 0 } }.keys.filter { it.group.isEmpty() }.mapNotNull { it.month })
+        .distinct().sorted()
+
     /** Salir de un grupo borra su ranking. Mis switch offs quedan: siguen contando en Tu ranking. */
     fun leave(group: String) = copy(standings = standings.filterKeys { it.group != group })
 }
 
-private fun merge(a: List<Player>, b: List<Player>, me: String): List<Player> =
+internal fun mergePlayers(a: List<Player>, b: List<Player>, me: String): List<Player> =
     (a + b).groupBy { it.id }.map { (id, v) ->
         val known = v.filter { it.bestMin != null }
         when {
@@ -142,9 +151,9 @@ fun SwitchOff.result() = players.sortedWith(compareByDescending<Player> { it.bes
  * Conversión de los datos de las juntadas con pozo: quiénes son de cada grupo y a quién conozco, todos con 0 puntos.
  * El pozo y las multas no pasan; los puntos ya ganados quedan en el total.
  */
-fun bookFrom(meetings: Map<String, List<Final>>, me: String): IrlBook {
-    val members = meetings.mapValues { (_, l) -> l.flatMap { it.members }.map { it.id }.filter { it != me }.distinct() }
-    val people = meetings.values.flatten().sortedBy { it.to }.flatMap { f -> f.members.map { it.id to Person(it.name, f.to) } }
+fun bookFrom(meetings: Map<String, List<SwitchOff>>, me: String): IrlBook {
+    val members = meetings.mapValues { (_, l) -> l.flatMap { it.players }.map { it.id }.filter { it != me }.distinct() }
+    val people = meetings.values.flatten().sortedBy { it.to }.flatMap { f -> f.players.map { it.id to Person(it.name, f.to) } }
     return IrlBook(
         standings = members.filterValues { it.isNotEmpty() }.map { (g, ids) -> Scope(g) to ids.associateWith { 0 } }.toMap(),
         people = people.toMap() - me,
@@ -152,8 +161,8 @@ fun bookFrom(meetings: Map<String, List<Final>>, me: String): IrlBook {
 }
 
 // ---------- Códigos ----------
-// Texto plano y corto, para que el QR se lea fácil. Siguen la numeración de Ronda.kt: una app vieja los reconoce
-// como de otra versión y pide actualizar.
+// Texto plano y corto, para que el QR se lea fácil. D4 y anteriores eran los de la juntada con pozo: una app de esas
+// reconoce a estos como de otra versión y pide actualizar.
 //
 // Grupo:  D5|G|<grupo>|<nombre>|<quién invita: id>|<nombre>                                 para entrar a un grupo
 // Entrar: D5|S|<switch off>|<grupo>|<nombre>|<desde>|<id>|<nombre>|<1 si entra de visita>    para sumarse a un switch off
@@ -167,6 +176,12 @@ data class JoinCode(val id: String, val group: Group?, val from: Long, val by: S
 data class CloseCode(val s: SwitchOff) : SoCode
 
 private const val SO = "D5"
+
+/** Un código de Off de otra versión: las reglas pueden ser otras, así que no se mezcla. */
+fun otherVersion(s: String) = s.substringBefore("|").let { it != SO && it.matches(Regex("D\\d+")) }
+
+/** Lo que un nombre no puede tener para no romper el formato. */
+fun cleanName(s: String) = s.replace(Regex("[|~,;\\-\\n]"), " ").trim().take(20)
 
 private fun Player.encode() =
     listOf(id, cleanName(name), bestMin ?: "", if (guest) 1 else 0, groupTotal, groupMonth, monthTotal).joinToString(",")
@@ -236,4 +251,14 @@ fun decodeActive(s: String): Active? = runCatching {
     val (since, guest, code) = s.split(";", limit = 3)
     val c = (decodeSo(code) as CloseCode).s
     Active(c.id, if (c.group.isEmpty()) null else Group(c.group, c.groupName), c.from, since.toLong(), guest == "1", c.players.filter { it.id != "-" })
+}.getOrNull()
+
+// ---------- Juntadas de antes ----------
+// Las que se guardaron con el pozo (D2 a D4): solo se leen, para saber quiénes son de cada grupo y para «Tu año off».
+// D2|F|<código>|<grupo>|<desde>|<hasta>|<id>,<nombre>,…~<id>,<nombre>,…
+
+fun decodeMeeting(s: String): SwitchOff? = runCatching {
+    val p = s.split("|")
+    require(p[0] in setOf("D2", "D3", "D4") && p[1] == "F")
+    SwitchOff(p[2], p[3], "", p[4].toLong(), p[5].toLong(), p[6].split("~").map { m -> m.split(",").let { Player(it[0], it[1]) } })
 }.getOrNull()

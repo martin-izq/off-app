@@ -36,8 +36,8 @@ class ShareTest {
             Day(date, if (date.dayOfWeek == java.time.DayOfWeek.SUNDAY) 12 else 4, 0, 0, 10, if (i in 10L..14L) 2 else 0, 0, true, steps = 1000)
         }
         val t0 = java.time.LocalDateTime.of(2026, 11, 1, 20, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        fun f(vararg ids: String, unlocked: String? = null) = Final("n", "r", t0, t0 + 3_600_000, ids.map { id ->
-            Member(id, id.uppercase(), 10, 0, if (id == unlocked) listOf(t0..t0 + 600_000, t0 + 900_000..t0 + 3_600_000) else listOf(t0..t0 + 3_600_000))
+        fun f(vararg ids: String, unlocked: String? = null) = SwitchOff("n", "r", "", t0, t0 + 3_600_000, ids.map { id ->
+            Player(id, id.uppercase(), if (id == unlocked) 45 else if (id == "me") 60 else 50)
         })
         val w = wrapped(days, emptySet(), emptyList(), listOf(f("me", "caro"), f("me", "caro", "juli", unlocked = "juli"), f("juli", "tomi")), "me", 2026)!!
         assertEquals(LocalDate.of(2026, 10, 5), w.since)
@@ -48,6 +48,7 @@ class ShareTest {
         assertEquals(42_000, w.steps)
         assertEquals(2, w.hangouts) // la de juli y tomi no fue mía
         assertEquals("CARO" to 2, w.friend)
+        assertEquals(2, w.stars)
         assertNull(wrapped(days, emptySet(), emptyList(), emptyList(), "me", 2024))
     }
 }

@@ -147,7 +147,10 @@ data class Snapshot(
     val rondaLedger: List<Entry>, // del más viejo al más nuevo
     val nickname: String?,
     val myId: String,
-    val groups: List<GroupView>,
+    val groups: List<Group>,
+    val irl: IrlBook,
+    val oldMeetings: List<SwitchOff>, // juntadas de antes del switch off, para «Tu año off»
+    val active: Active?, // switch off en curso
     val historyCount: Int,
     val nextGoal: Int,
     val frozen: Set<LocalDate>,
@@ -180,7 +183,6 @@ suspend fun snapshot(ctx: Context): Snapshot {
     if (today.met) store.notifiedOn = today.date
     val history = (1..HISTORY_DAYS).mapNotNull { store.load(today.date.minusDays(it.toLong()))?.socialMin }
     val days = store.scoredDays()
-    val cumulative = days.sumOf { it.earned } to days.sumOf { it.socialPenalty }
     return Snapshot(
         today = today,
         days = days,
@@ -191,10 +193,10 @@ suspend fun snapshot(ctx: Context): Snapshot {
         rondaLedger = store.rondaLedger(),
         nickname = store.nickname,
         myId = store.myId,
-        groups = store.groups.map { g ->
-            val gs = store.group(g.id)
-            GroupView(g.id, g.name, sinceSettle(store, g.id, cumulative), gs.juntada, gs.meetings().mapNotNull(::decodeMeeting).reversed(), gs.pending, gs.arrived)
-        },
+        groups = store.groups,
+        irl = store.irl,
+        oldMeetings = store.groups.flatMap { store.group(it.id).meetings() }.mapNotNull(::decodeMeeting),
+        active = store.active,
         historyCount = history.size,
         nextGoal = store.nextGoal(today.date),
         frozen = store.frozen,
@@ -202,74 +204,4 @@ suspend fun snapshot(ctx: Context): Snapshot {
         topLevel = store.topLevel,
         goalAdjusted = store.autoGoalOn?.plusDays(3)?.isAfter(today.date) == true,
     )
-}
-
-/** Un grupo de IRL como lo muestra la UI. */
-data class GroupView(
-    val id: String,
-    val name: String,
-    val sinceSettle: Pair<Int, Int>, // ganado y debido desde el último saldo en este grupo
-    val juntada: Juntada?,
-    val meetings: List<Final>, // del más nuevo al más viejo
-    val pending: Pending? = null, // encuentro al que me falta escanear el código final
-    val arrived: Long? = null, // llegué tarde a una juntada en curso: se conecta recién al cierre
-)
-
-// ---------- IRL ----------
-// Cada grupo es un juego aparte: lleva su propia cuenta desde el último saldo. Las redes de más
-// van al pozo de cada grupo (ya se restaron una vez del total; el pozo solo reparte).
-
-/** Ganado y debido (redes de más) acumulados desde la instalación. */
-private fun cumulative(store: Store): Pair<Int, Int> {
-    val days = store.scoredDays()
-    return days.sumOf { it.earned } to days.sumOf { it.socialPenalty }
-}
-
-fun sinceSettle(store: Store, group: String, cumulative: Pair<Int, Int> = cumulative(store)): Pair<Int, Int> {
-    val (e, d) = cumulative
-    val g = store.group(group)
-    return e - g.settledEarned to d - g.settledDebt
-}
-
-/** Un grupo nuevo, o uno que se conoce en un encuentro: arranca de cero, lo ganado antes no se reparte. */
-fun joinGroup(store: Store, g: Group) {
-    if (store.groups.any { it.id == g.id }) return
-    val (e, d) = cumulative(store)
-    store.group(g.id).apply { settledEarned = e; settledDebt = d }
-    store.addGroup(g)
-}
-
-/** Lo que llevo a un encuentro del grupo. Con juntada, también mis bloqueos de [from, to). */
-fun myMember(ctx: Context, store: Store, group: String, from: Long, to: Long, since: Long = from): Member {
-    val (e, d) = sinceSettle(store, group)
-    val locked = if (from > 0) lockedBetween(ctx, since, to) else emptyList()
-    return Member(store.myId, store.nickname ?: "?", e, d, locked, if (since > from) since else 0)
-}
-
-/** Como viaja por QR: así se compara con lo que vuelve en el código final. */
-fun normalized(nonce: String, m: Member) = (decode(encode(Mine(nonce, m))) as Mine).member
-
-/**
- * Aplica un código final al grupo que dice el código: verifica que mis datos vengan tal cual los mandé
- * y anota lo que me toca. Devuelve el error a mostrar, o null si salió bien.
- */
-fun applyFinal(store: Store, f: Final, mine: Member): String? {
-    val group = store.groups.firstOrNull { it.id == f.ronda } ?: return t("No estás en este grupo.", "You're not in this group.")
-    val g = store.group(group.id)
-    if (g.lastFinal == f.nonce) return t("Este encuentro ya está saldado.", "This meetup is already settled.")
-    val me = f.members.firstOrNull { it.id == store.myId } ?: return t("No estás en este código.", "You're not in this code.")
-    if (me != normalized(f.nonce, mine)) return t("Tus datos no coinciden con los que mandaste.", "Your data doesn't match what you sent.")
-    val o = outcome(f).first { it.id == store.myId }
-    val today = LocalDate.now()
-    if (o.bonus > 0) store.addRondaEntry(Entry(today, o.bonus, t("Juntada · ${group.name}", "Hangout · ${group.name}")))
-    if (o.fine > 0) store.addRondaEntry(Entry(today, -o.fine, t("Desbloqueos en la juntada · ${group.name}", "Unlocks at the hangout · ${group.name}")))
-    if (o.share > 0) store.addRondaEntry(Entry(today, o.share, t("Pozo · ${group.name}", "Pot · ${group.name}")))
-    g.settledEarned += me.earned
-    g.settledDebt += me.debt
-    g.juntada = null
-    g.arrived = null
-    g.pending = null
-    g.lastFinal = f.nonce
-    g.addMeeting(encode(f))
-    return null
 }

@@ -107,8 +107,7 @@ class Store(ctx: Context) {
         set(v) = p.edit().putBoolean("invite_checked", v).apply()
 
     /**
-     * Invitación con la que se instaló Off, todavía sin aceptar. Se entra al grupo al final del onboarding,
-     * con los puntos de hoy ya calculados: así lo ganado antes de entrar no se reparte.
+     * Invitación con la que se instaló Off, todavía sin aceptar. Se entra al grupo al final del onboarding.
      */
     var invite: Invite?
         get() = p.getString("invite", null)?.split(";", limit = 3)?.let { Invite(Group(it[0], it[2]), it[1]) }
@@ -136,8 +135,9 @@ class Store(ctx: Context) {
 
     fun addGroup(g: Group) = setLines("groups", lines("groups").filter { !it.startsWith("${g.id};") } + "${g.id};${clean(g.name)}")
 
-    /** Salir de un grupo: se olvidan su pozo y sus encuentros. Los puntos ganados y el nombre quedan. */
+    /** Salir de un grupo: se olvida su ranking. Los puntos ganados y el nombre quedan. */
     fun leaveGroup(id: String) {
+        irl = irl.leave(id)
         setLines("groups", lines("groups").filter { !it.startsWith("$id;") })
         p.edit().apply { p.all.keys.filter { it.startsWith("g:$id:") }.forEach(::remove) }.apply()
     }
@@ -148,38 +148,8 @@ class Store(ctx: Context) {
     inner class GroupStore(val id: String) {
         private fun k(s: String) = "g:$id:$s"
 
-        /** Ganado y debido acumulados hasta el último saldo en este grupo: lo que viaja es lo de después. */
-        var settledEarned: Int
-            get() = p.getInt(k("earned"), 0)
-            set(v) = p.edit().putInt(k("earned"), v).apply()
-        var settledDebt: Int
-            get() = p.getInt(k("debt"), 0)
-            set(v) = p.edit().putInt(k("debt"), v).apply()
-
-        /** Juntada en curso. */
-        var juntada: Juntada?
-            get() = p.getString(k("juntada"), null)?.split(";")?.let { Juntada(it[0].toLong(), it[1], it.getOrElse(2) { "" }, it.getOrNull(3) == "1", it.getOrNull(4)?.toLong() ?: it[0].toLong()) }
-            set(v) = p.edit().putString(k("juntada"), v?.let { "${it.from};${it.nonce};${cleanName(it.host)};${if (it.mine) 1 else 0};${it.since}" }).apply()
-
-        /** Llegué tarde y toqué «Llegué»: cuándo. Se olvida a las 24 h, al sumarme o al cancelar. */
-        var arrived: Long?
-            get() = p.getLong(k("arrived"), 0).takeIf { System.currentTimeMillis() - it < 86_400_000L }
-            set(v) = p.edit().putLong(k("arrived"), v ?: 0).apply()
-
-        /** Último código final aplicado: para no cobrar dos veces el mismo encuentro. */
-        var lastFinal: String?
-            get() = p.getString(k("last_final"), null)
-            set(v) = p.edit().putString(k("last_final"), v).apply()
-
-        /** Encuentro al que le falta escanear el código final. Se borra al saldar o al empezar otro. */
-        var pending: Pending?
-            get() = p.getString(k("pending"), null)?.let(::decodePending)
-            set(v) = p.edit().putString(k("pending"), v?.let(::encodePending)).apply()
-
-        /** Encuentros saldados (códigos finales), del más viejo al más nuevo. Guarda los últimos 30. */
+        /** Juntadas de antes del switch off, del más viejo al más nuevo. Ya no se agregan. */
         fun meetings(): List<String> = lines(k("meetings"))
-
-        fun addMeeting(code: String) = setLines(k("meetings"), (meetings() + code).takeLast(30))
     }
 
     private fun migrateRonda() {
@@ -189,10 +159,6 @@ class Store(ctx: Context) {
         val old = lines("meetings").ifEmpty { listOfNotNull(p.getString("last_meeting", null)) }
         p.edit()
             .putString("groups", "${g.id};${g.name}")
-            .putInt("g:${g.id}:earned", p.getInt("settled_earned", 0))
-            .putInt("g:${g.id}:debt", p.getInt("settled_debt", 0))
-            .putString("g:${g.id}:juntada", p.getString("juntada", null))
-            .putString("g:${g.id}:last_final", p.getString("last_final", null))
             .putString("g:${g.id}:meetings", old.joinToString("\n"))
             .apply()
     }
@@ -222,7 +188,7 @@ class Store(ctx: Context) {
         ))
     }
 
-    /** Lo ganado o perdido en IRL, de todos los grupos. Suma al total y al nivel (a diferencia del viejo "ledger"). */
+    /** Lo ganado en IRL (y lo ganado o perdido con el pozo de antes). Suma al total y al nivel (a diferencia del viejo "ledger"). */
     fun rondaLedger(): List<Entry> = lines("ronda_ledger").map {
         val (d, a, l) = it.split(";", limit = 3)
         // Los movimientos de antes de IRL decían «ronda».
@@ -267,9 +233,6 @@ class Store(ctx: Context) {
         return Day(date, v[0], v[1], v[2], v[3], v[4], v[5], v[6] == 1, at(7), at(8), at(9), at(10), byType, at(11))
     }
 }
-
-/** Juntada en curso: desde cuándo, su código, quién la arrancó, si fui yo y desde cuándo estoy (si llegué tarde). Quien la arranca es quien la termina. */
-data class Juntada(val from: Long, val nonce: String, val host: String, val mine: Boolean, val since: Long = from)
 
 /** Un grupo de IRL: su id viaja en los QR y el nombre lo pone quien lo crea. */
 data class Group(val id: String, val name: String)

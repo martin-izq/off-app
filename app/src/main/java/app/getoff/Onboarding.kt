@@ -71,7 +71,7 @@ import kotlinx.coroutines.withContext
 private const val PERMISSION = 1
 private const val NAME = 2
 
-/** Pide permiso para avisar, la primera vez que hace falta: al empezar una sesión o una juntada. */
+/** Pide permiso para avisar, la primera vez que hace falta: al empezar una sesión. */
 @Composable
 internal fun askNotifications(): () -> Unit {
     val ctx = LocalContext.current
@@ -113,11 +113,10 @@ internal fun Onboarding(access: Boolean, onDone: (tab: Int) -> Unit) {
     BackHandler(pager.currentPage > 0) { to(pager.currentPage - 1) }
 
     val afterName: () -> Unit = { if (invited == null) onDone(0) else to(NAME + 1) }
-    /** Entra al grupo con los puntos de hoy ya guardados: lo ganado antes de entrar no va al reparto. */
     val enterGroup: (Group) -> Unit = { g ->
         scope.launch {
             withContext(Dispatchers.Default) { sync(ctx) }
-            joinGroup(store, g)
+            store.addGroup(g)
             store.invite = null
             onDone(1)
         }

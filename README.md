@@ -1,6 +1,6 @@
 # Off
 
-**Life happens off.** Off is an Android app: put your phone down, score points. You score with your phone locked, while you walk, working out and using less social media. It's better with friends: social, actually social. Going over on social media feeds a group pot that you split when you meet.
+**Life happens off.** Off is an Android app: put your phone down, score points. You score with your phone locked, while you walk, working out and using less social media. It's better with friends: social, actually social. When you meet, start a switch off: whoever leaves their phone alone the longest scores the most.
 
 No account, no servers, no ads. The app has no INTERNET permission: everything is computed and stored on the phone, and groups sync face to face by QR code.
 
@@ -18,8 +18,8 @@ Off is not on Google Play. Download `off.apk` from the [latest release](https://
 - **Sessions** of 30 min, 1 h or 2 h double their blocks if you never unlock.
 - **Social media** over your weekly average costs 1 point every 5 minutes.
 - **Goal and streak:** hitting the daily goal pays a bonus that the streak multiplies, with one free pass a week.
-- **IRL groups:** debt from social media goes into each group's pot. At a meetup, phones exchange QR codes and every phone computes the same split. During a hangout, blocks with every phone locked count double and every unlock pays 5 points into the pot. The pot is split among everyone present, in proportion to the points each one earned since the last settlement.
-- **Sharing:** weekly cards in four designs, a card for each settled pot and a year in review in December.
+- **IRL, switch offs:** meet up, put the phones down and score 1 point for every 10 minutes of your longest stretch without unlocking. Each group has its ranking, and there is a monthly one with everyone you have met. Nearby phones see each other over Bluetooth, without a connection or a server; the QR code is the fallback.
+- **Sharing:** weekly cards in four designs, a card for each result and ranking and a year in review in December.
 
 The scoring rules are fixed constants in `Score.kt` and `Ronda.kt`.
 
@@ -44,7 +44,8 @@ Everything lives in one package, `app.getoff`, under `app/src/main/java/app/geto
 | File | What it holds |
 | --- | --- |
 | `Score.kt` | Pure scoring rules: blocks, rests, unlocks, steps, exercise, social media, goal, streak, levels |
-| `Ronda.kt` | Pure IRL logic: pot split, hangout bonus, unlock fines, the QR code format |
+| `SwitchOff.kt` | Pure IRL logic: points, rankings, the QR code format |
+| `Air.kt` | Nearby phones: 16-byte Bluetooth announcements and what each phone learns from them |
 | `Usage.kt` | Reads Android usage events, builds each day and the `Snapshot` the UI shows |
 | `Health.kt` | Health Connect: steps and workouts |
 | `Store.kt` | SharedPreferences storage |

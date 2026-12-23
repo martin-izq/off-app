@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -216,23 +217,35 @@ internal fun Home(s: Snapshot, startTab: Int, onChanged: () -> Unit) {
         }
     }
 
-    // El modo mesa de IRL es negro y sin pestañas: lo que hay que hacer es dejar el celu.
+    // Al bloquear el celu o salir de la app con un switch off en curso, queda el anuncio para que alguien se sume.
+    val ctx = LocalContext.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) restAir(ctx) }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+
+    // El switch off en curso es negro y sin pestañas: lo que hay que hacer es dejar el celu.
     var night by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) } // pantallas de IRL con un solo camino: sin pestañas
+    var live by remember { mutableStateOf(false) } // se entró a IRL desde la barra de Hoy
     Column(Modifier.fillMaxSize().then(if (night) Modifier.background(Color(0xFF0B0B0B)) else Modifier).safeDrawingPadding()) {
         CompositionLocalProvider(LocalNight provides { night = it }) {
             Crossfade(tab, Modifier.weight(1f), animationSpec = tween(200), label = "tab") { t ->
                 when (t) {
                     0 -> Today(s, open, onChanged)
-                    1 -> Ronda(s, open, onChanged)
+                    1 -> IrlTab(s, live, { full = it }, open, onChanged)
                     else -> History(s, open)
                 }
             }
         }
-        if (!night) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        if (!night) Row(Modifier.fillMaxWidth().height(68.dp)) {
+        if (tab == 0) s.active?.let { a -> Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) { SwitchOffBar(a) { live = true; tab = 1 } } }
+        if (!night && !full) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+        if (!night && !full) Row(Modifier.fillMaxWidth().height(68.dp)) {
             listOf(LineIcons.TODAY to t("Hoy", "Today"), LineIcons.RONDA to "IRL", LineIcons.HISTORY to t("Historial", "History")).forEachIndexed { i, (icon, label) ->
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().selectable(selected = tab == i, role = Role.Tab) { tab = i },
+                    Modifier.weight(1f).fillMaxHeight().selectable(selected = tab == i, role = Role.Tab) { live = false; tab = i },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
                     LineIcon(icon, if (tab == i) Sand else Muted, "")

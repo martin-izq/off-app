@@ -48,7 +48,7 @@ import java.time.format.TextStyle
 // «Tu año off»: el año en historias, un dato por pantalla, y al final la tarjeta para compartir.
 // Todo sale de lo que ya está guardado en el celu.
 
-/** Lo que cuentan las historias. Lo que no hay (sin pasos, sin juntadas) queda en 0 o null y esa pantalla no aparece. */
+/** Lo que cuentan las historias. Lo que no hay (sin pasos, sin switch offs) queda en 0 o null y esa pantalla no aparece. */
 data class Wrapped(
     val year: Int,
     val since: LocalDate,
@@ -64,17 +64,17 @@ data class Wrapped(
     val hangouts: Int,
     /** Con quién más se juntó y en cuántas. */
     val friend: Pair<String, Int>?,
-    /** Juntadas en que fue la figura. */
+    /** Switch offs en que fue quien más aguantó. */
     val stars: Int,
 )
 
 private fun Long.date() = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /**
- * `days`: desde la instalación, del más viejo al más nuevo. `meetings`: las juntadas de todos los grupos.
+ * `days`: desde la instalación, del más viejo al más nuevo. `meetings`: los switch offs, y las juntadas de antes.
  * Null si ese año no hay ni un día.
  */
-fun wrapped(days: List<Day>, frozen: Set<LocalDate>, irl: List<Entry>, meetings: List<Final>, me: String, year: Int): Wrapped? {
+fun wrapped(days: List<Day>, frozen: Set<LocalDate>, irl: List<Entry>, meetings: List<SwitchOff>, me: String, year: Int): Wrapped? {
     val ys = days.filter { it.date.year == year }.ifEmpty { return null }
     val closed = ys.filter { it.closed }
     // El día de la semana: con dos semanas de datos como mínimo, y solo si se despega del promedio.
@@ -82,8 +82,8 @@ fun wrapped(days: List<Day>, frozen: Set<LocalDate>, irl: List<Entry>, meetings:
     val weekday = closed.takeIf { it.size >= 14 }?.groupBy { it.date.dayOfWeek }
         ?.mapValues { (_, d) -> d.map { it.blocks }.average() }?.maxByOrNull { it.value }
         ?.takeIf { it.value > 0 && it.value >= avg * 1.2 }?.let { it.key to (it.value * 30).toInt() }
-    val mine = meetings.filter { it.to.date().year == year && it.members.any { m -> m.id == me } }
-    val friend = mine.flatMap { f -> f.members.filter { it.id != me } }.groupBy { it.id }.maxByOrNull { it.value.size }
+    val mine = meetings.filter { it.to.date().year == year && it.players.any { m -> m.id == me } }
+    val friend = mine.flatMap { f -> f.players.filter { it.id != me } }.groupBy { it.id }.maxByOrNull { it.value.size }
         ?.let { (_, seen) -> seen.last().name to seen.size }
     return Wrapped(
         year = year,
@@ -98,12 +98,12 @@ fun wrapped(days: List<Day>, frozen: Set<LocalDate>, irl: List<Entry>, meetings:
         steps = ys.sumOf { it.steps },
         hangouts = mine.size,
         friend = friend,
-        stars = mine.count { f -> star(outcome(f))?.id == me },
+        stars = mine.count { f -> f.players.size > 1 && f.result().first().let { it.id == me && it.points > 0 } },
     )
 }
 
 /** «Tu año off» de lo que muestra la app. */
-fun Snapshot.wrapped(year: Int) = wrapped(days, frozen, rondaLedger, groups.flatMap { it.meetings }, myId, year)
+fun Snapshot.wrapped(year: Int) = wrapped(days, frozen, rondaLedger, oldMeetings + irl.log, myId, year)
 
 internal fun hoursText(min: Int) = if (min < 60) "$min min" else "${min / 60} h"
 
@@ -113,7 +113,7 @@ fun Wrapped.summary() = buildList {
     add(t("Metas cumplidas", "Goals met") to "$goals")
     if (bestStreak > 1) add(t("Mejor racha", "Best streak") to t("$bestStreak días", "$bestStreak days"))
     if (steps > 0) add(t("Pasos con el celu bloqueado", "Steps with my phone locked") to thousands(steps))
-    if (hangouts > 0) add(t("Juntadas", "Hangouts") to "$hangouts")
+    if (hangouts > 0) add("Switch offs" to "$hangouts")
 }.take(5)
 
 /** Una pantalla: fondo y tinta, de qué habla, el número grande y una línea abajo. */
@@ -150,10 +150,10 @@ private fun slides(w: Wrapped): List<Slide> = buildList {
         t("menos que tu promedio. Le ganaste al scroll.", "less than your average. You beat the scroll.")))
     if (w.steps >= 1_000) add(Slide(Move, Paper, t("Pasos con el celu bloqueado", "Steps with your phone locked"), thousands(w.steps),
         (w.steps * 0.75 / 1000).toInt().let { km -> if (km >= 1) t("Unos $km km sin mirar la pantalla.", "About $km km without looking at the screen.") else t("Sin mirar la pantalla.", "Without looking at the screen.") }))
-    if (w.hangouts > 0) add(Slide(Dark, Paper, "IRL", t(if (w.hangouts == 1) "1 juntada" else "${w.hangouts} juntadas", if (w.hangouts == 1) "1 hangout" else "${w.hangouts} hangouts"),
+    if (w.hangouts > 0) add(Slide(Dark, Paper, "IRL", if (w.hangouts == 1) "1 switch off" else "${w.hangouts} switch offs",
         listOfNotNull(
             w.friend?.let { (name, n) -> t("Con $name, en ${if (n == 1) "una" else "$n"}.", "With $name, in ${if (n == 1) "one" else "$n"}.") },
-            w.stars.takeIf { it > 0 }?.let { t(if (it == 1) "Fuiste la figura una vez." else "Fuiste la figura $it veces.", if (it == 1) "You were the star once." else "You were the star $it times.") },
+            w.stars.takeIf { it > 0 }?.let { t(if (it == 1) "Una vez aguantaste más que nadie." else "$it veces aguantaste más que nadie.", if (it == 1) "Once, you held out the longest." else "You held out the longest $it times.") },
         ).joinToString(" ").ifEmpty { t("Celus bloqueados, gente adelante.", "Phones locked, people in front of you.") }))
 }
 
