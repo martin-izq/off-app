@@ -21,7 +21,7 @@ Off is not on Google Play. Download `off.apk` from the [latest release](https://
 - **IRL, switch offs:** meet up, put the phones down and score 1 point for every 10 minutes of your longest stretch without unlocking. Each group has its ranking, and there is a monthly one with everyone you have met. Nearby phones see each other over Bluetooth, without a connection or a server; the QR code is the fallback.
 - **Sharing:** weekly cards in four designs, a card for each result and ranking and a year in review in December.
 
-The scoring rules are fixed constants in `Score.kt` and `Ronda.kt`.
+The scoring rules are fixed constants in `Score.kt` and `SwitchOff.kt`.
 
 ## Building
 
