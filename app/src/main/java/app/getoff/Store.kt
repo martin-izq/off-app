@@ -197,6 +197,31 @@ class Store(ctx: Context) {
             .apply()
     }
 
+    // ---------- Switch off ----------
+
+    /** Switch offs, rankings y gente. La primera vez sale de las juntadas de antes. */
+    var irl: IrlBook
+        get() = p.getString("irl", null)?.let(::decodeBook)
+            ?: bookFrom(groups.associate { g -> g.id to group(g.id).meetings().mapNotNull(::decodeMeeting) }, myId).also { irl = it }
+        set(v) = p.edit().putString("irl", v.encode()).apply()
+
+    /** El switch off en curso. Uno solo a la vez. */
+    var active: Active?
+        get() = p.getString("active", null)?.let(::decodeActive)
+        set(v) = p.edit().putString("active", v?.encode()).apply()
+
+    /** Anota un switch off. Los puntos entran al total una sola vez; una copia repetida solo suma lo de los demás. */
+    fun record(s: SwitchOff) {
+        val before = irl
+        val isNew = before.log.none { it.id == s.id }
+        val mine = s.players.firstOrNull { it.id == myId }?.points ?: 0
+        irl = before.add(s, myId)
+        if (isNew && mine > 0) addRondaEntry(Entry(
+            java.time.Instant.ofEpochMilli(s.from).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), mine,
+            if (s.groupName.isEmpty()) "Switch off" else "Switch off · ${s.groupName}",
+        ))
+    }
+
     /** Lo ganado o perdido en IRL, de todos los grupos. Suma al total y al nivel (a diferencia del viejo "ledger"). */
     fun rondaLedger(): List<Entry> = lines("ronda_ledger").map {
         val (d, a, l) = it.split(";", limit = 3)
