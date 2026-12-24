@@ -34,11 +34,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -373,7 +371,11 @@ internal fun IrlTab(s: Snapshot, live: Boolean, full: (Boolean) -> Unit, open: (
             val rank = book.ranking(Scope(st.g.id, month.takeIf { monthly }), me, name)
             Page(top = {
                 Back("IRL", ::back)
-                Pill(t("Compartir", "Share")) { shareCard(ctx, rankCard(if (monthly) t("${st.g.name} en ${month.label()}", "${st.g.name} in ${month.label()}") else t("Ranking de ${st.g.name}", "${st.g.name} ranking"), rank, me)) }
+                if (rank.any { it.points > 0 }) Pill(t("Compartir", "Share")) {
+                    open(Sheet.ShareIrl(t("Compartir el ranking", "Share the ranking"), rankCard(
+                        if (monthly) t("${st.g.name} en ${month.label()}", "${st.g.name} in ${month.label()}") else t("Ranking de ${st.g.name}", "${st.g.name} ranking"),
+                        rankDate(month.takeIf { monthly }), rank, me)))
+                }
                 Pill(t("Invitar", "Invite")) { named { go(Step.Inviting(st.g)) } }
             }, title = st.g.name, bottom = { begin { start(st.g) } }) {
                 Row(Modifier.padding(top = 12.dp, bottom = 6.dp).fillMaxWidth().clip(CircleShape).background(Track)) {
@@ -397,7 +399,10 @@ internal fun IrlTab(s: Snapshot, live: Boolean, full: (Boolean) -> Unit, open: (
             val rank = book.ranking(Scope(month = shown), me, name)
             Page(top = {
                 Back("IRL", ::back)
-                Pill(t("Compartir", "Share")) { shareCard(ctx, rankCard(t("Mi ranking en ${shown.label()}", "My ranking in ${shown.label()}"), rank, me)) }
+                if (rank.isNotEmpty()) Pill(t("Compartir", "Share")) {
+                    open(Sheet.ShareIrl(t("Compartir el ranking", "Share the ranking"),
+                        rankCard(t("Mi ranking en ${shown.label()}", "My ranking in ${shown.label()}"), rankDate(shown), rank, me)))
+                }
             }, title = t("Tu ranking", "Your ranking")) {
                 val i = months.indexOf(shown)
                 Row(Modifier.padding(top = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -593,7 +598,7 @@ internal fun IrlTab(s: Snapshot, live: Boolean, full: (Boolean) -> Unit, open: (
                 Spacer(Modifier.height(24.dp))
                 PrimaryButton(t("Listo", "Done")) { go(Step.Home) }
                 Spacer(Modifier.height(12.dp))
-                OutlineButton(t("Compartir", "Share")) { shareCard(ctx, resultCard(r, me)) }
+                OutlineButton(t("Compartir", "Share")) { open(Sheet.ShareIrl(t("Compartir el resultado", "Share the result"), resultCard(r, me))) }
             }
         } ?: LaunchedEffect(Unit) { go(Step.Home) }
     }
@@ -639,21 +644,16 @@ internal fun IrlTab(s: Snapshot, live: Boolean, full: (Boolean) -> Unit, open: (
         }
     }
     leaving?.let { g ->
-        AlertDialog(
-            onDismissRequest = { leaving = null },
-            containerColor = SheetBg,
-            title = { Text(t("¿Salir de ${g.name}?", "Leave ${g.name}?"), color = Sand, fontWeight = FontWeight.SemiBold) },
-            text = { Text(t("Se borra su ranking de este celu. Tus puntos quedan.", "Its ranking is deleted from this phone. Your points stay."), color = Body) },
-            confirmButton = { TextButton({
+        Confirm(t("¿Salir de ${g.name}?", "Leave ${g.name}?"),
+            t("Se borra su ranking de este celu. Tus puntos quedan.", "Its ranking is deleted from this phone. Your points stay."), t("Salir", "Leave"),
+            onYes = {
                 store.leaveGroup(g.id)
                 groups = store.groups
                 book = store.irl
                 leaving = null
                 go(Step.Home)
                 onChanged()
-            }) { Text(t("Salir", "Leave"), color = Sand, fontWeight = FontWeight.SemiBold) } },
-            dismissButton = { TextButton({ leaving = null }) { Text(t("Cancelar", "Cancel"), color = Muted) } },
-        )
+            }) { leaving = null }
     }
 }
 

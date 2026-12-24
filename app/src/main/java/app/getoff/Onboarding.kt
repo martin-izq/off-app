@@ -141,6 +141,7 @@ internal fun Onboarding(access: Boolean, onDone: (tab: Int) -> Unit) {
             if (pager.currentPage > 0) Box(Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button) { to(pager.currentPage - 1) },
                 contentAlignment = Alignment.Center) { LineIcon(LineIcons.BACK, Sand, t("Volver", "Back")) }
             Spacer(Modifier.weight(1f))
+            if (pager.currentPage == 0) TextLink(t("Restaurar una copia", "Restore a backup"), restoreBackup())
             if (pager.currentPage == NAME) TextLink(t("Saltar", "Skip"), afterName)
         }
         HorizontalPager(pager, Modifier.weight(1f)) { page ->

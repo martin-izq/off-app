@@ -81,6 +81,7 @@ sealed interface Sheet {
     data object IrlRules : Sheet
     data class Day(val date: LocalDate) : Sheet
     data class ShareWeek(val monday: LocalDate) : Sheet
+    data class ShareIrl(val title: String, val card: IrlCard) : Sheet
     /** «Tu año off»: no es una hoja, ocupa toda la pantalla. */
     data class Wrapped(val year: Int) : Sheet
 }
@@ -100,22 +101,29 @@ fun SheetContent(sheet: Sheet, s: Snapshot, open: (Sheet?) -> Unit, onChanged: (
             Sheet.IrlRules -> IrlRulesSheet()
             is Sheet.Day -> DaySheet(sheet.date, s)
             is Sheet.ShareWeek -> ShareWeekSheet(s, sheet.monday)
+            is Sheet.ShareIrl -> ShareSheet(sheet.title, sheet.card, 0) { ctx, style, scale -> renderIrl(ctx, style, sheet.card, scale) }
             is Sheet.Wrapped -> {}
         }
     }
 
-/** Elegir con qué diseño compartir la semana. Cada semana arranca en otro, para no compartir siempre lo mismo. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Cada semana arranca en otro diseño, para no compartir siempre lo mismo. */
 @Composable
 private fun ShareWeekSheet(s: Snapshot, monday: LocalDate) {
-    val ctx = LocalContext.current
     val w = remember(s, monday) { weekStats(s, monday) }
+    ShareSheet(t("Compartir la semana", "Share the week"), w, w.weekNumber % CardStyle.entries.size) { ctx, style, scale -> renderWeek(ctx, style, w, scale) }
+}
+
+/** Elegir con qué diseño compartir. `key`: lo que muestra la tarjeta; si cambia, se vuelve a dibujar. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShareSheet(title: String, key: Any, start: Int, render: (android.content.Context, CardStyle, Float) -> android.graphics.Bitmap) {
+    val ctx = LocalContext.current
     val styles = CardStyle.entries
-    val pager = rememberPagerState(initialPage = w.weekNumber % styles.size) { styles.size }
-    SheetTitle(t("Compartir la semana", "Share the week"))
+    val pager = rememberPagerState(initialPage = start) { styles.size }
+    SheetTitle(title)
     HorizontalPager(pager, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 40.dp), pageSpacing = 12.dp) { i ->
-        val preview by produceState<ImageBitmap?>(null, w, i) {
-            value = withContext(Dispatchers.Default) { renderWeek(ctx, styles[i], w, 0.5f).asImageBitmap() }
+        val preview by produceState<ImageBitmap?>(null, key, i) {
+            value = withContext(Dispatchers.Default) { render(ctx, styles[i], 0.5f).asImageBitmap() }
         }
         Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(Track)) {
             preview?.let { Image(it, contentDescription = styles[i].label, modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f)) }
@@ -131,7 +139,7 @@ private fun ShareWeekSheet(s: Snapshot, monday: LocalDate) {
         }
     }
     Spacer(Modifier.height(20.dp))
-    PrimaryButton(t("Compartir", "Share")) { shareBitmap(ctx, renderWeek(ctx, styles[pager.currentPage], w)) }
+    PrimaryButton(t("Compartir", "Share")) { shareBitmap(ctx, render(ctx, styles[pager.currentPage], 1f)) }
 }
 
 @Composable
@@ -469,7 +477,7 @@ private fun DaySheet(date: LocalDate, s: Snapshot) {
 
 // ---------- Ajustes ----------
 
-private enum class Page { MAIN, NAME, PERMS, RULES }
+private enum class Page { MAIN, NAME, PERMS, BACKUP, RULES }
 
 @Composable
 private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> Unit) {
@@ -499,7 +507,8 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
                 SettingRow(LineIcons.PERSON, t("Nombre", "Name"), s.nickname ?: t("elegir", "choose")) { page = Page.NAME }
                 SettingRow(LineIcons.TARGET, t("Meta diaria", "Daily goal"), t("${s.nextGoal} puntos", "${s.nextGoal} points")) { open(Sheet.Goal) }
                 SettingRow(LineIcons.BELL, t("Avisos", "Notifications"), if (notifs) t("activos", "on") else t("apagados", "off")) { openNotificationSettings(ctx) }
-                SettingRow(LineIcons.SHIELD, t("Permisos", "Permissions"), t("$granted de $total", "$granted of $total"), last = true) { page = Page.PERMS }
+                SettingRow(LineIcons.SHIELD, t("Permisos", "Permissions"), t("$granted de $total", "$granted of $total")) { page = Page.PERMS }
+                SettingRow(LineIcons.COPY, t("Copia de seguridad", "Backup"), "", last = true) { page = Page.BACKUP }
             }
             Spacer(Modifier.height(12.dp))
             Rows { SettingRow(LineIcons.HELP, t("Cómo se suma", "How points work"), "", last = true) { page = Page.RULES } }
@@ -546,6 +555,14 @@ private fun SettingsSheet(s: Snapshot, open: (Sheet?) -> Unit, onChanged: () -> 
             }
             Hairline()
             if (!notifs) Note(t("No te podemos avisar cuando cumplís la meta ni cuando llega el resumen del domingo.", "We can't tell you when you hit your goal or when the Sunday summary is ready."), top = 16)
+        }
+        Page.BACKUP -> {
+            SheetTitle(t("Copia de seguridad", "Backup"))
+            Text(t("Un archivo con tus puntos, grupos y rankings. Sirve para cambiar de celu.", "A file with your points, groups and rankings. Use it to change phones."),
+                color = Body, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(bottom = 24.dp))
+            PrimaryButton(t("Guardar copia", "Save backup"), onClick = saveBackup())
+            Spacer(Modifier.height(12.dp))
+            OutlineButton(t("Restaurar una copia", "Restore a backup"), restoreBackup())
         }
         Page.RULES -> { SheetTitle(t("Cómo se suma", "How points work")); RulesList() }
     }
@@ -620,14 +637,15 @@ internal fun NameField(name: String, label: String = t("¿Cómo te dicen?", "Wha
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Sand, unfocusedTextColor = Sand,
             focusedBorderColor = Accent, unfocusedBorderColor = Dim, focusedLabelColor = Accent, unfocusedLabelColor = Muted))
 
+/** Pregunta antes de algo que no se deshace. Con la letra de la app: AlertDialog pone la suya. */
 @Composable
-internal fun Confirm(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
+internal fun Confirm(title: String, body: String, yes: String, onYes: () -> Unit, no: String = t("Cancelar", "Cancel"), onNo: () -> Unit) = AlertDialog(
     onDismissRequest = onNo,
     containerColor = SheetBg,
-    title = { Text(title, color = Sand) },
-    text = { Text(body, color = Body) },
-    confirmButton = { TextButton(onYes) { Text(yes, color = Sand, fontWeight = FontWeight.SemiBold) } },
-    dismissButton = { TextButton(onNo) { Text(t("No", "No"), color = Muted) } },
+    title = { Text(title, color = Sand, fontFamily = Geist, fontWeight = FontWeight.SemiBold) },
+    text = { Text(body, color = Body, fontFamily = Geist, fontSize = 15.sp, lineHeight = 21.sp) },
+    confirmButton = { TextButton(onYes) { Text(yes, color = Sand, fontFamily = Geist, fontWeight = FontWeight.SemiBold) } },
+    dismissButton = { TextButton(onNo) { Text(no, color = Muted, fontFamily = Geist) } },
 )
 
 // ---------- IRL ----------

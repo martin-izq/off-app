@@ -101,17 +101,17 @@ private fun letter(d: WeekDay) = t("LMMJVSD", "MTWTFSS")[d.date.dayOfWeek.value 
 
 // ---------- Dibujo ----------
 
-private const val PALE = 0xFFFFC9BB.toInt()
-private const val TABLE = 0xFFE9E8E2.toInt()
-private const val NIGHT = 0xFF0E0E0F.toInt()
-private const val NIGHT_INK = 0xFFF2F2EF.toInt()
-private const val NIGHT_MUTED = 0xFF9A9A96.toInt()
-private const val NIGHT_BODY = 0xFFC9C9C4.toInt()
-private const val NIGHT_FAINT = 0xFF74746F.toInt()
-private const val NIGHT_LINE = 0xFF2A2A2D.toInt()
-private const val WHITE = 0xFFFFFFFF.toInt()
+internal const val PALE = 0xFFFFC9BB.toInt()
+internal const val TABLE = 0xFFE9E8E2.toInt()
+internal const val NIGHT = 0xFF0E0E0F.toInt()
+internal const val NIGHT_INK = 0xFFF2F2EF.toInt()
+internal const val NIGHT_MUTED = 0xFF9A9A96.toInt()
+internal const val NIGHT_BODY = 0xFFC9C9C4.toInt()
+internal const val NIGHT_FAINT = 0xFF74746F.toInt()
+internal const val NIGHT_LINE = 0xFF2A2A2D.toInt()
+internal const val WHITE = 0xFFFFFFFF.toInt()
 
-private class Pens(ctx: Context) {
+internal class Pens(ctx: Context) {
     private val geist: Typeface? = ResourcesCompat.getFont(ctx, R.font.geist)
     private val geistMono: Typeface? = ResourcesCompat.getFont(ctx, R.font.geist_mono)
 
@@ -128,20 +128,61 @@ private class Pens(ctx: Context) {
 }
 
 /** Achica la letra hasta que el texto entre en `max` px. */
-private fun Paint.fit(text: String, max: Float) = apply { while (measureText(text) > max && textSize > 24f) textSize -= 4f }
+internal fun Paint.fit(text: String, max: Float) = apply { while (measureText(text) > max && textSize > 24f) textSize -= 4f }
 
 /** Corta en líneas de hasta `max` px, por palabras. */
-private fun Paint.wrap(text: String, max: Float): List<String> = text.split(" ").fold(listOf("")) { lines, word ->
+internal fun Paint.wrap(text: String, max: Float): List<String> = text.split(" ").fold(listOf("")) { lines, word ->
     val next = (lines.last() + " " + word).trim()
     if (measureText(next) <= max || lines.last().isEmpty()) lines.dropLast(1) + next else lines + word
 }
 
-/** «off.» con el punto en otro color. `x` es el borde izquierdo, o el centro con `center`. */
-private fun Canvas.wordmark(ink: Pens, x: Float, y: Float, size: Float, color: Int, dot: Int, center: Boolean = false) {
-    val p = ink.sans(size, color, 700, -0.04f)
-    val left = if (center) x - (p.measureText("off") + p.measureText(".")) / 2 else x
+/** Corta con «…» lo que no entra en `max` px. */
+internal fun Paint.cut(text: String, max: Float): String {
+    if (measureText(text) <= max) return text
+    var s = text
+    while (s.isNotEmpty() && measureText("$s…") > max) s = s.dropLast(1)
+    return "$s…"
+}
+
+/** «off.» con el punto en otro color, redondo como en la app. `x` es el borde izquierdo, o el centro con `center`. */
+internal fun Canvas.wordmark(ink: Pens, x: Float, y: Float, size: Float, color: Int, dot: Int, center: Boolean = false) {
+    val p = ink.sans(size, color, 800, -0.05f)
+    val r = size * 0.1f
+    val w = p.measureText("off")
+    val left = if (center) x - (w + 2.3f * r) / 2 else x
     drawText("off", left, y, p)
-    drawText(".", left + p.measureText("off"), y, ink.sans(size, dot, 700, -0.04f))
+    drawCircle(left + w + 1.3f * r, y - r, r, ink.fill(dot))
+}
+
+/** La frase y, abajo, de dónde se baja. */
+internal fun Canvas.footer(ink: Pens, m: Float, color: Int, muted: Int) {
+    drawText(t("Lo que pasa off, cuenta.", "What happens off, counts."), m, 1800f, ink.sans(52f, color, 600, -0.02f))
+    drawText(LANDING, m, 1856f, ink.mono(30f, muted))
+}
+
+internal fun Canvas.nightFooter(ink: Pens, m: Float) {
+    wordmark(ink, m, 1800f, 72f, NIGHT_INK, ORANGE)
+    drawText(t("La vida pasa off.", "Life happens off."), W - m, 1756f, ink.sans(44f, NIGHT_INK, 600, align = Paint.Align.RIGHT))
+    drawText(LANDING, W - m, 1806f, ink.mono(28f, NIGHT_MUTED, align = Paint.Align.RIGHT))
+}
+
+/** El punto que queda al apagarse la pantalla. */
+internal fun Canvas.glow(ink: Pens, cx: Float, cy: Float) {
+    drawCircle(cx, cy, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(cx, cy, 250f, intArrayOf(0x6BFF5A36, 0x1FFF5A36, 0x00FF5A36), floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
+    })
+    drawCircle(cx, cy, 30f, ink.fill(ORANGE))
+}
+
+/** El papel del ticket, con los bordes picados: mordidas del color de la mesa arriba y abajo. */
+internal fun Canvas.paper(ink: Pens, left: Float, top: Float, right: Float, bottom: Float) {
+    drawRect(left, top, right, bottom, ink.fill(WHITE).apply { setShadowLayer(40f, 0f, 30f, 0x1F111111) })
+    var x = left + 20f
+    while (x < right) {
+        drawCircle(x, top, 20f, ink.fill(TABLE))
+        drawCircle(x, bottom, 20f, ink.fill(TABLE))
+        x += 40f
+    }
 }
 
 /** A · Número: el total gigante y una barra por día, alta según las horas. */
@@ -179,8 +220,7 @@ private fun number(cv: Canvas, ink: Pens, w: WeekStats) {
         cv.drawText(v, x, 1664f, ink.sans(64f, INK, 700, -0.03f).fit(v, cell - 24f))
         cv.drawText(label, x, 1708f, ink.sans(30f, MUTED).fit(label, cell - 24f))
     }
-    cv.drawText(t("Lo que pasa off, cuenta.", "What happens off, counts."), m, 1816f, ink.sans(52f, INK, 600, -0.02f))
-    cv.drawText(LANDING, W - m, 1816f, ink.mono(30f, MUTED, align = Paint.Align.RIGHT))
+    cv.footer(ink, m, INK, MUTED)
 }
 
 /** B · Ticket: un recibo de la semana, renglón por renglón. */
@@ -199,21 +239,14 @@ private fun ticket(cv: Canvas, ink: Pens, w: WeekStats) {
         if (w.steps > 0) add(t("PASOS SIN MIRARLO", "STEPS, PHONE LOCKED") to thousands(w.steps))
         if (w.recoveredMin > 0) add(t("REDES RECUPERADAS", "SOCIAL MEDIA SAVED") to duration(w.recoveredMin).uppercase())
     }
-    // Alto del papel: la suma de los saltos de abajo (1254), el margen de abajo y un renglón por dato.
-    val paperH = 1330f + rows.size * 58f
+    // Alto del papel: la suma de los saltos de abajo (1208), el margen de abajo y un renglón por dato.
+    val paperH = 1284f + rows.size * 58f
     val top = (H - paperH) / 2
     val bottom = top + paperH
 
     cv.save()
     cv.rotate(-1.5f, cx, H / 2f)
-    cv.drawRect(left, top, right, bottom, ink.fill(WHITE).apply { setShadowLayer(40f, 0f, 30f, 0x1F111111) })
-    // Bordes picados: mordidas del color de la mesa arriba y abajo.
-    var bx = left + 20f
-    while (bx < right) {
-        cv.drawCircle(bx, top, 20f, ink.fill(TABLE))
-        cv.drawCircle(bx, bottom, 20f, ink.fill(TABLE))
-        bx += 40f
-    }
+    cv.paper(ink, left, top, right, bottom)
     val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; strokeWidth = 4f; pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f) }
     fun rule(y: Float) = cv.drawLine(x0, y, x1, y, dash)
     fun line(y: Float, k: String, v: String, color: Int = INK) {
@@ -248,8 +281,6 @@ private fun ticket(cv: Canvas, ink: Pens, w: WeekStats) {
     rule(y)
     y += 70f
     cv.drawText(t("GRACIAS POR NO SCROLLEAR", "THANKS FOR NOT SCROLLING"), cx, y, ink.mono(34f, INK, 0.06f, Paint.Align.CENTER))
-    y += 46f
-    cv.drawText(t("la cuenta se salda en persona", "settled up in person"), cx, y, ink.mono(28f, MUTED, align = Paint.Align.CENTER))
     // Código de barras decorativo: los minutos de cada día marcan el grosor de las rayas.
     y += 40f
     val bars = w.days.flatMap { d -> listOf(3f, 3f + d.lockedMin / 60 % 4 * 3f, 3f, 6f, 9f - d.lockedMin / 30 % 3 * 3f) }
@@ -266,11 +297,7 @@ private fun lightsOff(cv: Canvas, ink: Pens, w: WeekStats) {
     val m = 96f
     val cx = W / 2f
     cv.drawColor(NIGHT)
-    val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(cx, 480f, 250f, intArrayOf(0x6BFF5A36, 0x1FFF5A36, 0x00FF5A36), floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
-    }
-    cv.drawCircle(cx, 480f, 250f, glow)
-    cv.drawCircle(cx, 480f, 30f, ink.fill(ORANGE))
+    cv.glow(ink, cx, 480f)
 
     cv.drawText(t("ESTA SEMANA, PANTALLA APAGADA", "THIS WEEK, SCREEN OFF"), cx, 690f, ink.mono(32f, NIGHT_MUTED, 0.08f, Paint.Align.CENTER))
     val big = if (w.lockedMin < 60) "${w.lockedMin} min" else "${w.hours} h"
@@ -294,9 +321,7 @@ private fun lightsOff(cv: Canvas, ink: Pens, w: WeekStats) {
         cv.drawText(letter(d), x, 1548f, ink.mono(28f, NIGHT_FAINT, align = Paint.Align.CENTER))
     }
 
-    cv.wordmark(ink, m, 1800f, 72f, NIGHT_INK, ORANGE)
-    cv.drawText(t("La vida pasa off.", "Life happens off."), W - m, 1756f, ink.sans(44f, NIGHT_INK, 600, align = Paint.Align.RIGHT))
-    cv.drawText(LANDING, W - m, 1806f, ink.mono(28f, NIGHT_MUTED, align = Paint.Align.RIGHT))
+    cv.nightFooter(ink, m)
 }
 
 /** D · Póster: todo naranja y la frase en grande. */
@@ -321,6 +346,5 @@ private fun poster(cv: Canvas, ink: Pens, w: WeekStats) {
         cv.drawText(v, x, y, ink.sans(80f, INK, 800, -0.04f).fit(v, col - 24f))
         cv.drawText(label, x, y + 46f, ink.sans(34f, INK))
     }
-    cv.drawText(t("Lo que pasa off, cuenta.", "What happens off, counts."), m, 1830f, ink.sans(48f, INK, 700, -0.02f))
-    cv.drawText(LANDING, W - m, 1830f, ink.mono(30f, INK, align = Paint.Align.RIGHT))
+    cv.footer(ink, m, INK, INK)
 }

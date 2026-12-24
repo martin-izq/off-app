@@ -102,6 +102,10 @@ fun streakBefore(store: Store, date: LocalDate): Int =
         .takeWhile { store.load(it)?.met == true || it in store.frozen }
         .count()
 
+/** El día en que se restaura una copia puede venir empezado de otro celu: vale el que más sumó. */
+internal fun keepRestored(old: Day?, new: Day, restored: LocalDate?) =
+    if (old != null && new.date == restored && old.total > new.total) old.copy(closed = new.closed) else new
+
 /**
  * Cierra los días pasados que falten (hasta 7 atrás, lo que Android suele guardar) y recalcula hoy.
  * Ayer se recalcula siempre: el reloj puede sincronizar pasos y ejercicio a la mañana siguiente.
@@ -113,13 +117,14 @@ suspend fun sync(ctx: Context, now: Long = System.currentTimeMillis()): Day = da
     val today = LocalDate.now()
     for (i in HISTORY_DAYS downTo 1) {
         val d = today.minusDays(i.toLong())
-        if (i == 1 || store.load(d)?.closed != true) computeDay(ctx, store, d, now)?.let(store::save)
+        val old = store.load(d)
+        if (old?.closed != true || (i == 1 && store.restoredOn?.let(d::isBefore) != true)) computeDay(ctx, store, d, now)?.let { store.save(keepRestored(old, it, store.restoredOn)) }
     }
     // Comodín semanal: antes de calcular hoy, que hereda la racha.
     store.frozen = autoFreeze(store.scoredDays(), store.frozen, today.minusDays(HISTORY_DAYS.toLong()))
     // Antes de calcular hoy, que se mide contra la meta nueva.
     if (store.autoGoal) firstWeekGoal(store.scoredDays())?.let { store.applyAutoGoal(it, today) }
-    val day = computeDay(ctx, store, today, now)
+    val day = computeDay(ctx, store, today, now)?.let { keepRestored(store.load(today), it, store.restoredOn) }
         ?: Day(today, 0, 0, 0, store.goalFor(today), 0, 0, false)
     store.save(day)
     store.raiseLevel(level(store.totalPoints()))

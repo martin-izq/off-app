@@ -4,8 +4,9 @@ import android.content.Context
 import java.time.LocalDate
 
 // ponytail: SharedPreferences con una key por día; migrar a Room si aparecen consultas o más campos.
-class Store(ctx: Context) {
-    private val p = ctx.getSharedPreferences("off", Context.MODE_PRIVATE)
+/** `file`: otro nombre solo para revisar una copia antes de restaurarla. */
+class Store(ctx: Context, file: String = "off") {
+    private val p = ctx.getSharedPreferences(file, Context.MODE_PRIVATE)
 
     var onboarded: Boolean
         get() = p.getBoolean("onboarded", false)
@@ -20,6 +21,38 @@ class Store(ctx: Context) {
     var darkMode: Boolean?
         get() = if (p.contains("dark")) p.getBoolean("dark", false) else null
         set(v) = p.edit().apply { if (v == null) remove("dark") else putBoolean("dark", v) }.apply()
+
+    // ---------- Copia de seguridad ----------
+
+    /** Todo lo guardado menos lo que está pasando ahora en este celu. */
+    fun export(): Map<String, Any> = p.all.filterKeys { it !in setOf("session", "active", "restored") }.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+
+    /** Reemplaza todo por `data`. */
+    fun replace(data: Map<String, Any>) = p.edit().clear().apply {
+        data.forEach { (k, v) ->
+            when (v) {
+                is Boolean -> putBoolean(k, v)
+                is Int -> putInt(k, v)
+                is String -> putString(k, v)
+                is Set<*> -> putStringSet(k, v.map { it as String }.toSet())
+            }
+        }
+    }.commit()
+
+    /** El día en que se restauró una copia: lo de antes no se vuelve a calcular con los datos de este celu. */
+    var restoredOn: LocalDate?
+        get() = p.getString("restored", null)?.let(LocalDate::parse)
+        set(v) = p.edit().putString("restored", v?.toString()).apply()
+
+    /** Lee todo una vez. Tira una excepción si algo no se entiende. */
+    fun check() {
+        requireNotNull(p.getString("my_id", null)) { "sin id" }
+        require(myId.matches(Regex("[0-9a-f]{8}")) && p.contains("install"))
+        installDate; darkMode; notifiedOn; goalFor(LocalDate.now()); autoGoal; autoGoalOn; totalPoints(); topLevel; ledger(); frozen; bet; weeklyOn; onboarded
+        inviteChecked; invite; wrappedYear; nickname; days(); rondaLedger()
+        groups.forEach { g -> group(g.id).meetings().forEach(::decodeMeeting) }
+        irl
+    }
 
     var notifiedOn: LocalDate?
         get() = p.getString("notified", null)?.let(LocalDate::parse)
