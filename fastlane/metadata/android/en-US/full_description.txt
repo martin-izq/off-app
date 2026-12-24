@@ -13,16 +13,17 @@ HOW YOU EARN
 AND HOW YOU LOSE THEM
 Up to your usual social media time, nothing happens. Go over it and every 5 extra minutes costs you a point.
 
-EVERY UNLOCK PAYS
-Start a group with friends, your partner or your study crew. When someone goes over on social media, those points go into the group pot. The pot is split when you meet: you scan each other's QR codes at the table, and every phone works out the same split, by the points each one earned.
-At a hangout, every 30 minutes with every phone locked counts double. Every unlock puts 5 points into the pot.
+MEET UP, SWITCH OFF
+Start a switch off with friends, your partner or your study crew. Whoever is nearby taps Join, everyone puts their phone down, and each person scores 1 point for every 10 minutes of their longest stretch without unlocking. Checking the time doesn't break it.
+Every group has its ranking, all time and by month, and you have your own with everyone you've met. Phones update each other in person, over Bluetooth or with a QR code.
 
 KEEP IT GOING
 • A daily goal, a streak that multiplies your bonus and one free pass a week
 • Levels that never go down
 • A weekly summary every Sunday
 • Home screen widgets
-• Share your week as a story, in four designs
+• Share your week, a ranking or a result as a story, in four designs
+• A backup file to move to a new phone
 
 WHAT HAPPENS OFF, STAYS OFF
 No account. No servers. No ads. Your points, your usage and your groups stay on your phone, and groups sync face to face.
@@ -30,6 +31,7 @@ No account. No servers. No ads. Your points, your usage and your groups stay on 
 PERMISSIONS
 • Usage access (required): to see when your phone is locked and how long you spend on social media. Nothing leaves your phone.
 • Health Connect (optional): to read your steps and workouts. We never write to Health Connect, and workouts entered by hand don't count.
+• Nearby devices (optional): to see who is with you in a switch off. Never used for location.
 • Notifications (optional): when you hit your goal, finish a session or get your Sunday summary.
 
 Off is free. Donations, once they open, never unlock features.

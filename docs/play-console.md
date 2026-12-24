@@ -25,7 +25,7 @@ Notes for publishing Off on Google Play. The store listing texts and images live
 **Target audience:** 18 and over (teens 13–17 may be added later). Not designed for children.
 
 **Data safety:**
-- Does the app collect or share user data? **No.** Off has no INTERNET permission and nothing leaves the device. Health, usage and group data are processed on the device only. IRL group data moves phone to phone by QR code, scanned by the user.
+- Does the app collect or share user data? **No.** Off has no INTERNET permission and nothing leaves the device. Health, usage and group data are processed on the device only. IRL data (a random id, the nickname and point totals) moves phone to phone by Bluetooth announcements or QR code, never through a server.
 - Is data encrypted in transit? Not applicable: there is no network transfer.
 - Can users request deletion? Uninstalling the app deletes all data.
 
@@ -37,9 +37,11 @@ Notes for publishing Off on Google Play. The store listing texts and images live
 
 **Usage access (PACKAGE_USAGE_STATS):** not a Play-restricted permission, but the listing and onboarding explain it: it is the core of the game (locked time, unlocks, social media time).
 
-**Camera:** used only by the QR scanner for IRL meetups.
+**Camera:** used only by the QR scanner for switch offs.
 
-**Content rating questionnaire:** no violence, no sexual content, no gambling with real money (the group "pot" is game points only, never money), no user-generated content shared online, no location sharing.
+**Nearby devices (BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE):** used only to find the people in a switch off. Declared with `neverForLocation`; not requested on Android 11 or older.
+
+**Content rating questionnaire:** no violence, no sexual content, no gambling with real money (points are only points, never money), no user-generated content shared online, no location sharing.
 
 **News app / COVID / government:** No.
 

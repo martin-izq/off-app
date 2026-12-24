@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>off. — Life happens off.</title>
-<meta name="claude:search" content="Landing de off., app Android para soltar el celu y sumar puntos: barra superior fija, portada con la pantalla Hoy, cómo funciona en tres pasos, juntadas IRL explicadas en tres pasos con la pantalla del modo mesa, cierre naranja estilo póster y preguntas frecuentes.">
-<meta name="description" content="Put your phone down, score points. A free Android app that counts the time your phone stays locked and makes hangouts with friends phone-free. No account, no internet permission.">
+<meta name="claude:search" content="Landing de off., app Android para soltar el celu y sumar puntos: barra superior fija, portada con la pantalla Hoy, cómo funciona en tres pasos, switch offs entre amigos (IRL) en tres pasos con la pantalla de uno en curso, cierre naranja estilo póster y preguntas frecuentes.">
+<meta name="description" content="Put your phone down, score points. A free Android app that counts the time your phone stays locked and makes time with friends phone-free. No account, no internet permission.">
 <meta property="og:title" content="off. — Life happens off.">
 <meta property="og:description" content="Put your phone down, score points. Free for Android.">
 <meta property="og:image" content="https://martin-izq.github.io/off-app/og.png">
@@ -167,20 +167,20 @@ html[data-theme=dark] .irl{border-block:1px solid var(--line)}
 
 .m{--u:calc(100cqw / 390);aspect-ratio:390/800;background:#0B0B0B;color:#F2F2EE;font-family:var(--sans);padding:calc(var(--u)*40) calc(var(--u)*24) calc(var(--u)*28);display:flex;flex-direction:column}
 .m-top{display:flex;align-items:center;height:calc(var(--u)*44);font-size:calc(var(--u)*14)}
-.m-top span:first-child{flex:1;color:#9A9A94}
+.m-top span{flex:1;color:#9A9A94}.m-top b{font-weight:400}
 .m-top i{width:calc(var(--u)*8);height:calc(var(--u)*8);border-radius:50%;background:var(--accent);margin-right:calc(var(--u)*8)}
-.m-k{margin-top:calc(var(--u)*32);font-size:calc(var(--u)*17);color:#9A9A94}
+.m-k{margin-top:calc(var(--u)*28);font-size:calc(var(--u)*17);color:#9A9A94}
 .m-t{font-size:calc(var(--u)*128);line-height:calc(var(--u)*132);font-weight:800;letter-spacing:-0.047em}
-.m-s{font-size:calc(var(--u)*14);color:#9A9A94}
-.m-g{margin-top:calc(var(--u)*32);display:flex;font-size:calc(var(--u)*15)}
-.m-g b{flex:1;font-weight:600}.m-g span{color:#9A9A94}
-.m-bar{margin-top:calc(var(--u)*10);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*6)}
-.m-bar i{height:calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#2A2A28;overflow:hidden}
-.m-bar i b{display:block;height:100%;background:var(--accent)}
-.m-n{margin-top:calc(var(--u)*10);font-size:calc(var(--u)*14);line-height:1.35;color:#9A9A94}
-.m-f{margin-top:calc(var(--u)*20);font-size:calc(var(--u)*15);line-height:1.4;color:var(--accent)}
+.m-p{font-size:calc(var(--u)*17);font-weight:600;color:var(--accent)}
+.m-g{margin-top:calc(var(--u)*24);display:flex;justify-content:space-between;font-size:calc(var(--u)*13);color:#9A9A94}
+.m-r{margin-top:calc(var(--u)*14);display:flex;flex-wrap:wrap;justify-content:space-between;font-size:calc(var(--u)*16);color:#9A9A94}
+.m-r>b{font-weight:600}.m-r.on{color:#F2F2EE}
+.m-r i{flex:0 0 100%;margin-top:calc(var(--u)*6);height:calc(var(--u)*12);border-radius:calc(var(--u)*6);background:#2A2A28;overflow:hidden}
+.m-r i b{display:block;height:100%;border-radius:inherit;background:#74746F}.m-r.on i b{background:var(--accent)}
 .m-end{margin-top:auto;text-align:center;font-size:calc(var(--u)*15);color:#9A9A94}
-.m-hold{margin-top:calc(var(--u)*16);height:calc(var(--u)*56);border-radius:calc(var(--u)*28);border:1.5px solid #3A3A3D;display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*17);font-weight:600;color:#F2F2EE}
+.m-main,.m-hold{height:calc(var(--u)*56);flex:none;box-sizing:border-box;border-radius:calc(var(--u)*28);display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*17);font-weight:600}
+.m-main{margin-top:calc(var(--u)*16);background:#F2F2EE;color:#0B0B0B}
+.m-hold{margin-top:calc(var(--u)*12);border:1.5px solid #F2F2EE;color:#F2F2EE}
 
 /* 4. Cierre: como la imagen Póster que comparte la app. Naranja, tinta y el punto claro. */
 .poster{background:var(--accent);color:#121212;padding:clamp(72px,10vw,136px) 0}
@@ -217,7 +217,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <header><div class="wrap">
 <button class="logo js-theme" aria-label="Switch color mode" data-i18n-label="toggle">off<span class="js-dot dot">.</span></button>
 <div class="nav">
-<span class="links"><a href="#irl" data-i18n="navIrl">Hangouts</a><a href="#faq" data-i18n="navFaq">Questions</a></span>
+<span class="links"><a href="#irl" data-i18n="navIrl">IRL</a><a href="#faq" data-i18n="navFaq">Questions</a></span>
 <span class="lang" role="group" aria-label="Language"><button data-lang="es">ES</button><button data-lang="en">EN</button></span>
 <a class="pill" href="https://github.com/martin-izq/off-app/releases/latest/download/off.apk"><span data-i18n="pill">Download</span><span class="mono">APK</span></a>
 </div>
@@ -263,24 +263,25 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 
 <section class="irl" id="irl"><div class="wrap grid">
 <div class="copy">
-<p class="label" data-i18n="irlL">IRL · Hangouts</p>
+<p class="label" data-i18n="irlL">IRL · Switch offs</p>
 <h2 data-i18n="irlH">Get together with friends. Nobody touches their phone<span class="dot">.</span></h2>
 <ol class="steps">
-<li><span class="n">1</span><p data-i18n="s1">One person starts the hangout in the app.</p></li>
-<li><span class="n">2</span><p data-i18n="s2">Everyone else joins by bringing their phone close.</p></li>
-<li><span class="n">3</span><p data-i18n="s3">At the end you see who held out longest and whether you hit the goal together.</p></li>
+<li><span class="n">1</span><p data-i18n="s1">Someone starts a switch off.</p></li>
+<li><span class="n">2</span><p data-i18n="s2">Everyone nearby taps Join.</p></li>
+<li><span class="n">3</span><p data-i18n="s3">Leave your phone alone the longest and you score the most.</p></li>
 </ol>
 </div>
 <figure class="shot" aria-hidden="true"><div class="m">
-<div class="m-top"><span data-i18n="mGroup">‹ The barbecue crew</span><i></i><span data-i18n="mLive">In progress</span></div>
-<div class="m-k" data-i18n="mK">Together, phones down</div>
+<div class="m-top"><span>‹ IRL</span><i></i><b data-i18n="mGroup">The barbecue crew switch off</b></div>
+<div class="m-k" data-i18n="mK">Your best stretch</div>
 <div class="m-t num">1:35</div>
-<div class="m-s" data-i18n="mS">Caro started it at 21:10</div>
-<div class="m-g"><b data-i18n="mG">Group goal: 2 h</b><span data-i18n="mGo">25 min to go</span></div>
-<div class="m-bar"><i><b style="width:100%"></b></i><i><b style="width:100%"></b></i><i><b style="width:100%"></b></i><i><b style="width:17%"></b></i></div>
-<div class="m-n" data-i18n="mN">It moves while your phone is locked. When you close, you'll see if everyone held out.</div>
-<div class="m-end" data-i18n="mEnd">Lock your phone and enjoy the hangout.</div>
-<div class="m-hold" data-i18n="mHold">Hold to close</div>
+<div class="m-p" data-i18n="mP">+9 points</div>
+<div class="m-g"><span data-i18n="mG">Your stretches</span><span data-i18n="mGo">the longest counts</span></div>
+<div class="m-r on"><span data-i18n="mR1">22:05 to 23:40</span><b data-i18n="mD1">1 h 35 min</b><i><b style="width:100%"></b></i></div>
+<div class="m-r"><span data-i18n="mR2">21:10 to 21:50</span><b>40 min</b><i><b style="width:42%"></b></i></div>
+<div class="m-end" data-i18n="mEnd">Lock your phone to start another stretch.</div>
+<div class="m-main" data-i18n="mMain">Close with everyone</div>
+<div class="m-hold" data-i18n="mHold">I'm leaving early</div>
 </div></figure>
 </div></section>
 
@@ -300,7 +301,8 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <p class="label" data-i18n="faqL">Questions</p>
 <div class="list">
 <details><summary data-i18n="q1">How do I install it?</summary><p data-i18n="a1">Download off.apk on your phone and open it. If Android asks, allow your browser to install apps. New versions install over the old one and keep your data.</p></details>
-<details><summary data-i18n="q2">What does it ask for?</summary><p data-i18n="a2">Usage access, to know when your phone is locked. Health Connect for steps and nearby devices for hangouts are optional. The app has no internet permission: nothing leaves your phone.</p></details>
+<details><summary data-i18n="q2">What does it ask for?</summary><p data-i18n="a2">Usage access, to know when your phone is locked. Health Connect for steps and nearby devices for switch offs are optional; on Android 11 or older you join with a QR code instead. The app has no internet permission: nothing leaves your phone.</p></details>
+<details><summary data-i18n="q4">What if I change phones?</summary><p data-i18n="a4">In Settings, Backup saves a file with your points, groups and rankings. Restore it on the new phone and carry on.</p></details>
 <details><summary data-i18n="q3">Is there an iPhone version?</summary><p data-i18n="a3">Not yet. For now it's Android only.</p></details>
 </div>
 </div></section>
@@ -314,7 +316,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <script>
 // El español; el inglés es el texto del HTML.
 var ES = {
-  toggle: 'Cambiar de modo', navFaq: 'Preguntas', navIrl: 'Juntadas', pill: 'Descargar',
+  toggle: 'Cambiar de modo', navFaq: 'Preguntas', navIrl: 'IRL', pill: 'Descargar',
   h1: 'La vida pasa off<span class="dot">.</span>', lead: 'Soltá el celu. Sumá puntos.',
   download: 'Descargar para Android', under: 'Gratis · Android 9 o más · <a href="#faq">Cómo instalarla</a>',
   sLevel: 'Nivel 2', sDate: 'Miércoles 16 · Hola, Juli', sMsg: 'Te faltan <b>2</b>. Con 1 h más de celu bloqueado llegás.',
@@ -326,19 +328,19 @@ var ES = {
   h1t: 'Bloqueá el celu', h1p: 'Cada media hora bloqueado suma.',
   h2t: 'Movete', h2p: 'Los pasos cuentan si no lo estás mirando.',
   h3t: 'Cumplí tu meta', h3p: 'Una por día. Tu racha crece.',
-  irlL: 'IRL · Juntadas', irlH: 'Juntate con amigos y que nadie toque el celu<span class="dot">.</span>',
-  s1: 'Uno arranca la juntada en la app.', s2: 'Los demás se suman acercando el celu.',
-  s3: 'Al final ven quién aguantó más y si llegaron juntos a la meta.',
-  mGroup: '‹ Los del asado', mLive: 'En curso', mK: 'Juntos sin celu', mS: 'La arrancó Caro a las 21:10',
-  mG: 'Meta del grupo: 2 h', mGo: 'faltan 25 min',
-  mN: 'Avanza con tu celu bloqueado. Al cerrar se ve si aguantaron todos.',
-  mEnd: 'Bloqueá el celu y disfrutá la juntada.', mHold: 'Mantené apretado para cerrar',
+  irlL: 'IRL · Switch offs', irlH: 'Juntate con amigos y que nadie toque el celu<span class="dot">.</span>',
+  s1: 'Alguien empieza un switch off.', s2: 'Los que están cerca tocan Sumarme.',
+  s3: 'Suma más quien aguanta más sin agarrar el celu.',
+  mGroup: 'Switch off de Los del asado', mK: 'Tu mejor tramo', mP: '+9 puntos', mG: 'Tus tramos', mGo: 'vale el más largo',
+  mR1: '22:05 a 23:40', mD1: '1 h 35 min', mR2: '21:10 a 21:50',
+  mEnd: 'Al bloquear el celu empieza otro tramo.', mMain: 'Cerrar con los demás', mHold: 'Me voy antes',
   endL: 'Descarga', endH: 'Lo que pasa off, queda off<span class="dot">.</span>', endP: 'Sin cuenta, sin internet, sin publicidad.',
   onlyAndroid: 'Android 9 o más. Por ahora, solo Android.',
   faqL: 'Preguntas',
   q1: '¿Cómo la instalo?', a1: 'Bajá off.apk desde el celu y abrilo. Si Android pregunta, permití que tu navegador instale apps. Las versiones nuevas se instalan encima y guardan tus datos.',
-  q2: '¿Qué permisos pide?', a2: 'Acceso al uso, para saber cuándo está bloqueado el celu. Health Connect para los pasos y dispositivos cercanos para las juntadas son opcionales. La app no tiene permiso de internet: nada sale de tu celu.',
+  q2: '¿Qué permisos pide?', a2: 'Acceso al uso, para saber cuándo está bloqueado el celu. Health Connect para los pasos y dispositivos cercanos para los switch offs son opcionales; con Android 11 o anterior te sumás con un código QR. La app no tiene permiso de internet: nada sale de tu celu.',
   q3: '¿Hay versión para iPhone?', a3: 'Todavía no. Por ahora, solo Android.',
+  q4: '¿Y si cambio de celu?', a4: 'En Ajustes, Copia de seguridad guarda un archivo con tus puntos, grupos y rankings. Lo restaurás en el celu nuevo y seguís.',
   privacy: 'Privacidad'
 };
 var english = new Map();

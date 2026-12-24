@@ -2,7 +2,7 @@
 
 **Life happens off.** Off is an Android app: put your phone down, score points. You score with your phone locked, while you walk, working out and using less social media. It's better with friends: social, actually social. When you meet, start a switch off: whoever leaves their phone alone the longest scores the most.
 
-No account, no servers, no ads. The app has no INTERNET permission: everything is computed and stored on the phone, and groups sync face to face by QR code.
+No account, no servers, no ads. The app has no INTERNET permission: everything is computed and stored on the phone, and groups sync face to face, over Bluetooth or by QR code.
 
 [Website](https://martin-izq.github.io/off-app/) · [Download the APK](https://github.com/martin-izq/off-app/releases/latest/download/off.apk) · [Privacy policy](https://martin-izq.github.io/off-app/privacy)
 
@@ -19,7 +19,8 @@ Off is not on Google Play. Download `off.apk` from the [latest release](https://
 - **Social media** over your weekly average costs 1 point every 5 minutes.
 - **Goal and streak:** hitting the daily goal pays a bonus that the streak multiplies, with one free pass a week.
 - **IRL, switch offs:** meet up, put the phones down and score 1 point for every 10 minutes of your longest stretch without unlocking. Each group has its ranking, and there is a monthly one with everyone you have met. Nearby phones see each other over Bluetooth, without a connection or a server; the QR code is the fallback.
-- **Sharing:** weekly cards in four designs, a card for each result and ranking and a year in review in December.
+- **Sharing:** your week, a ranking or a result in four designs, and a year in review in December.
+- **Backup:** a file with everything, to move to a new phone.
 
 The scoring rules are fixed constants in `Score.kt` and `SwitchOff.kt`.
 
@@ -52,7 +53,8 @@ Everything lives in one package, `app.getoff`, under `app/src/main/java/app/geto
 | `ScoreWorker.kt`, `Session.kt` | Background scoring every 15 minutes, notifications, sessions |
 | `Today.kt`, `History.kt`, `Irl.kt`, `Sheets.kt`, `Onboarding.kt` | Compose screens |
 | `Invite.kt` | Invite links to the website; install-referrer reading kept for a future Play listing |
-| `Share.kt`, `WeekCards.kt` | Share images drawn with Android Canvas at 1080×1920 |
+| `Backup.kt` | The backup file: save, check and restore |
+| `Share.kt`, `WeekCards.kt`, `IrlCards.kt` | Share images drawn with Android Canvas at 1080×1920 |
 | `Theme.kt` | Colors, Geist, shared components and the `t("es", "en")` text helper |
 | `Widget.kt` | Home screen widgets |
 

@@ -13,16 +13,17 @@ CÓMO SUMÁS
 Y CÓMO LOS PERDÉS
 Hasta tu tiempo habitual de redes no pasa nada. Si te pasás, cada 5 minutos de más te resta un punto.
 
-CADA DESBLOQUEO PAGA
-Armá un grupo con amigos, tu pareja o tu grupo de estudio. Cuando alguien se pasa de redes, esos puntos van al pozo del grupo. El pozo se reparte cuando se juntan: escanean los códigos QR en la mesa y cada celu llega al mismo reparto, según los puntos de cada uno.
-En una juntada, cada 30 minutos con todos los celus bloqueados vale doble. Cada desbloqueo pone 5 puntos en el pozo.
+JÚNTENSE Y HAGAN UN SWITCH OFF
+Empezá un switch off con amigos, tu pareja o tu grupo de estudio. Los que están cerca tocan Sumarme, todos dejan el celu y cada uno suma 1 punto por cada 10 minutos de su tramo más largo sin desbloquear. Mirar la hora no lo corta.
+Cada grupo tiene su ranking, de siempre y por mes, y vos tenés el tuyo con toda la gente con la que te juntaste. Los celus se actualizan en persona, por Bluetooth o con un código QR.
 
 PARA QUE DURE
 • Una meta diaria, una racha que multiplica tu bonus y un comodín por semana
 • Niveles que nunca bajan
 • Un resumen semanal cada domingo
 • Widgets para la pantalla de inicio
-• Compartí tu semana en historias, con cuatro diseños
+• Compartí tu semana, un ranking o un resultado en historias, con cuatro diseños
+• Una copia de seguridad para cambiar de celu
 
 LO QUE PASA OFF, QUEDA OFF
 Sin cuenta. Sin servidores. Sin publicidad. Tus puntos, tu uso y tus grupos quedan en tu celu, y los grupos se sincronizan cara a cara.
@@ -30,6 +31,7 @@ Sin cuenta. Sin servidores. Sin publicidad. Tus puntos, tu uso y tus grupos qued
 PERMISOS
 • Acceso al uso (obligatorio): para saber cuándo está bloqueado el celu y cuánto tiempo pasás en redes. Nada sale de tu celu.
 • Health Connect (opcional): para leer tus pasos y tu ejercicio. Nunca escribimos en Health Connect, y el ejercicio cargado a mano no cuenta.
+• Dispositivos cercanos (opcional): para ver quién está con vos en un switch off. Nunca se usa para saber tu ubicación.
 • Notificaciones (opcional): cuando cumplís la meta, terminás una sesión o llega el resumen del domingo.
 
 Off es gratis. Las donaciones, cuando se abran, nunca desbloquean funciones.
