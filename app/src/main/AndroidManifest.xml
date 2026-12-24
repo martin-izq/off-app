@@ -24,7 +24,9 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
+    <!-- Sin copia automática en Google: todo queda en el celu. Para cambiar de celu está la copia de Ajustes. -->
     <application
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Off"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
