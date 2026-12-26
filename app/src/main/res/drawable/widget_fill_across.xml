@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Se llena según setImageLevel (0 a 10000). -->
+<clip xmlns:android="http://schemas.android.com/apk/res/android"
+    android:clipOrientation="horizontal"
+    android:gravity="start">
+    <shape>
+        <solid android:color="#FF5A36" />
+        <corners android:radius="100dp" />
+    </shape>
+</clip>

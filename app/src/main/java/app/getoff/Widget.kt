@@ -7,22 +7,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.view.View
 import android.widget.RemoteViews
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 
-/** A · Semana (2×2): hoy hacia la meta, la semana y la racha. */
+/** 2×2. El tamaño manda: estirado a lo ancho pasa solo al layout completo, igual que WidgetWide al achicarse. */
 class Widget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
-    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: android.os.Bundle) = update(ctx)
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = update(ctx)
 
     companion object {
         /** Refresca los dos widgets. Lo llaman sync() (worker de 15 min y la app) y el cambio de modo. */
@@ -32,33 +33,21 @@ class Widget : AppWidgetProvider() {
             val wide = mgr.getAppWidgetIds(ComponentName(ctx, WidgetWide::class.java))
             if (small.isEmpty() && wide.isEmpty()) return
             val s = WidgetState.read(ctx)
-            // Cada widget con su tamaño real: la semana llena el alto que sobra sin deformarse.
-            small.forEach { id -> val (w, h) = size(mgr, id, 160, 170); mgr.updateAppWidget(id, s.small(ctx, w, h)) }
-            wide.forEach { id -> val (w, h) = size(mgr, id, 330, 170); mgr.updateAppWidget(id, s.wide(ctx, w, h)) }
-        }
-
-        /** Ancho y alto en dp que le dio el launcher (en vertical: ancho mínimo, alto máximo). */
-        private fun size(mgr: AppWidgetManager, id: Int, w: Int, h: Int): Pair<Int, Int> {
-            val o = mgr.getAppWidgetOptions(id)
-            val ow = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            val oh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-            return (if (ow > 0) ow else w) to (if (oh > 0) oh else h)
+            small.forEach { mgr.updateAppWidget(it, s.views(ctx, mgr.getAppWidgetOptions(it), 160)) }
+            wide.forEach { mgr.updateAppWidget(it, s.views(ctx, mgr.getAppWidgetOptions(it), 330)) }
         }
     }
 }
 
-/** D · Completo (4×2): total y nivel, la semana, la racha y hoy. */
+/** 4×2. */
 class WidgetWide : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = Widget.update(ctx)
-    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: android.os.Bundle) = Widget.update(ctx)
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = Widget.update(ctx)
 }
 
 /** Lo que muestran los widgets, leído del Store sin recalcular nada. */
-private class WidgetState(
+internal class WidgetState(
     val dark: Boolean,
-    val total: Int,
-    val level: Int,
-    val levelProgress: Float,
     val today: Int, // puntos hacia la meta (puede ser negativo)
     val goal: Int,
     val met: Boolean,
@@ -70,87 +59,77 @@ private class WidgetState(
     private val line = if (dark) 0xFF2A2A2D.toInt() else 0xFFE4E4DF.toInt()
     private val soft = if (dark) 0xFF4A2219.toInt() else 0xFFFFC9BB.toInt()
 
-    private fun base(ctx: Context, layout: Int) = RemoteViews(ctx.packageName, layout).apply {
-        setInt(R.id.root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg)
-        setTextViewText(R.id.brand, colored("off.", 3, 4, ACCENT))
-        setTextColor(R.id.brand, ink)
-        setOnClickPendingIntent(
-            R.id.root, PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+    /** El launcher da dos tamaños: acostado (ancho máximo, alto mínimo) y parado (al revés). El sistema elige. */
+    fun views(ctx: Context, o: Bundle, defaultWidth: Int): RemoteViews {
+        fun dp(key: String, default: Int) = o.getInt(key).takeIf { it > 0 } ?: default
+        return RemoteViews(
+            views(ctx, dp(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, defaultWidth), dp(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 170)),
+            views(ctx, dp(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, defaultWidth), dp(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 170)),
         )
     }
 
-    private val todayText get() = if (today > 0) "+$today" else "$today"
-    private fun streakText(): CharSequence = t("Racha $streak", "Streak $streak").let { colored(it, it.length - "$streak".length, it.length, ACCENT, bold = true) }
-
-    fun small(ctx: Context, wDp: Int, hDp: Int) = base(ctx, R.layout.widget).apply {
-        setTextViewText(R.id.today, todayText)
-        setTextColor(R.id.today, if (today < 0) ink else ACCENT)
-        setTextViewText(R.id.goal, if (met) t("meta cumplida", "goal met") else t("de $goal hoy", "of $goal today"))
-        setTextColor(R.id.goal, muted)
-        setImageViewBitmap(R.id.week, weekBitmap(ctx, wDp - 28, (hDp - 134).coerceIn(24, 56), 7f, 4f))
-        setTextViewText(R.id.streak, streakText())
-        setTextColor(R.id.streak, muted)
-    }
-
-    fun wide(ctx: Context, wDp: Int, hDp: Int) = base(ctx, R.layout.widget_wide).apply {
-        setTextViewText(R.id.total, thousands(total))
-        setTextColor(R.id.total, ink)
-        setTextViewText(R.id.level, t("Nivel $level", "Level $level"))
-        setTextColor(R.id.level, muted)
-        setImageViewBitmap(R.id.levelBar, levelBitmap(ctx))
-        setTextColor(R.id.weekLabel, muted)
-        setTextViewText(R.id.streak, streakText())
-        setTextColor(R.id.streak, muted)
-        setImageViewBitmap(R.id.week, weekBitmap(ctx, (wDp - 168).coerceAtLeast(120), (hDp - 84).coerceIn(24, 72), 9f, 5f))
-        val rest = if (met) t(" · meta cumplida", " · goal met") else t(" de $goal hoy · faltan ${(goal - today).coerceAtLeast(1)}", " of $goal today · ${(goal - today).coerceAtLeast(1)} to go")
-        setTextViewText(R.id.todayLine, colored(todayText + rest, 0, todayText.length, if (today < 0) ink else ACCENT, bold = true))
-        setTextColor(R.id.todayLine, muted)
-    }
-
-    // RemoteViews no arma barras propias: van como bitmap.
-    private fun weekBitmap(ctx: Context, wDp: Int, hDp: Int, radiusDp: Float, gapDp: Float): Bitmap {
-        val px = ctx.resources.displayMetrics.density
-        val w = (wDp * px).toInt()
-        val h = (hDp * px).toInt()
-        val gap = gapDp * px
-        val r = radiusDp * px
-        val seg = (w - gap * 6) / 7
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        week.forEachIndexed { i, v ->
-            val box = RectF(i * (seg + gap), 0f, i * (seg + gap) + seg, h.toFloat())
-            paint.color = when {
-                v >= 1f -> ACCENT
-                v < 0f -> soft
-                else -> line
+    /** Acá solo se decide qué entra; los tamaños los reparten los layouts con pesos y texto autoajustable. */
+    fun views(ctx: Context, wDp: Int, hDp: Int): RemoteViews {
+        val wide = wDp >= 250
+        val short = hDp < 120 // una fila
+        val shown = today.coerceAtLeast(0)
+        val missing = (goal - today).coerceAtLeast(1)
+        return RemoteViews(ctx.packageName, if (wide) R.layout.widget_wide else R.layout.widget).apply {
+            setInt(R.id.root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg)
+            setOnClickPendingIntent(
+                R.id.root, PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+            )
+            setTextViewText(R.id.brand, SpannableString("off.").apply { span(ForegroundColorSpan(ACCENT), 3) })
+            setTextColor(R.id.brand, ink)
+            val number = points(today).removePrefix("+") // como Hoy: puede ser negativo
+            setTextViewText(R.id.today, SpannableString("$number/$goal").apply {
+                span(ForegroundColorSpan(muted), number.length)
+                span(RelativeSizeSpan(0.45f), number.length)
+            })
+            setTextColor(R.id.today, ink)
+            setTextViewText(R.id.goal, when {
+                met -> t("meta cumplida", "goal met")
+                wide && !short -> t("hoy", "today") // lo que falta va en la línea de la derecha
+                else -> t("hoy · faltan $missing", "today · $missing to go")
+            })
+            setTextColor(R.id.goal, muted)
+            setTextViewText(R.id.streak, t("Racha $streak", "Streak $streak").let {
+                SpannableString(it).apply {
+                    span(ForegroundColorSpan(ACCENT), it.length - "$streak".length)
+                    span(StyleSpan(Typeface.BOLD), it.length - "$streak".length)
+                }
+            })
+            setTextColor(R.id.streak, muted)
+            setViewVisibility(R.id.header, if (short) View.GONE else View.VISIBLE)
+            removeAllViews(R.id.week)
+            week.forEach { v ->
+                addView(R.id.week, RemoteViews(ctx.packageName, R.layout.widget_day).apply {
+                    setInt(R.id.track, "setColorFilter", if (v < 0f) soft else line)
+                    setInt(R.id.fill, "setImageLevel", (v.coerceIn(0f, 1f) * 10_000).toInt())
+                })
             }
-            c.drawRoundRect(box, r, r, paint)
-            if (v > 0f && v < 1f) {
-                // Hoy: se llena de abajo hacia arriba según la meta.
-                c.save()
-                c.clipRect(box.left, box.bottom - box.height() * v, box.right, box.bottom)
-                paint.color = ACCENT
-                c.drawRoundRect(box, r, r, paint)
-                c.restore()
+            if (wide) {
+                val full = if (short) View.GONE else View.VISIBLE
+                setViewVisibility(R.id.brand, full)
+                setViewVisibility(R.id.bar, full)
+                setViewVisibility(R.id.todayLine, full)
+                setTextColor(R.id.weekLabel, muted)
+                setInt(R.id.barTrack, "setColorFilter", line)
+                setInt(R.id.barFill, "setImageLevel", if (met) 10_000 else shown * 10_000 / goal.coerceAtLeast(1))
+                // La misma cuenta que Hoy: un punto cada 30 min.
+                setTextViewText(R.id.todayLine, when {
+                    met -> t("Lo que sumes ahora va de yapa", "Anything else today is extra")
+                    LocalTime.now().hour < WAKE_HOUR -> t("De 0 a 8 h no suma: es para dormir", "Midnight to 8 am doesn't count: that's for sleeping")
+                    else -> t("Faltan $missing · con ${duration(missing * 30)} más de celu bloqueado llegás", "$missing to go · ${duration(missing * 30)} more with your phone locked")
+                })
+                setTextColor(R.id.todayLine, muted)
+            } else {
+                setViewVisibility(R.id.goal, if (short) View.GONE else View.VISIBLE)
             }
         }
-        return bmp
     }
 
-    private fun levelBitmap(ctx: Context): Bitmap {
-        val px = ctx.resources.displayMetrics.density
-        val w = (120 * px).toInt()
-        val h = (4 * px).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = line
-        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, paint)
-        paint.color = ink
-        c.drawRoundRect(RectF(0f, 0f, maxOf(h.toFloat(), w * levelProgress), h.toFloat()), h / 2f, h / 2f, paint)
-        return bmp
-    }
+    private fun SpannableString.span(what: Any, from: Int) = setSpan(what, from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
     companion object {
         const val ACCENT = 0xFFFF5A36.toInt()
@@ -160,8 +139,6 @@ private class WidgetState(
             val today = LocalDate.now()
             val d = store.load(today)
             val goal = d?.goal ?: store.goalFor(today)
-            val total = store.totalPoints()
-            val level = maxOf(level(total), store.topLevel)
             val frozen = store.frozen
             val monday = today.with(DayOfWeek.MONDAY)
             val week = (0..6).map { monday.plusDays(it.toLong()) }.map { date ->
@@ -177,16 +154,10 @@ private class WidgetState(
             val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             return WidgetState(
                 dark = store.darkMode ?: night,
-                total = total, level = level, levelProgress = levelProgress(total, level),
                 today = d?.toGoal ?: 0, goal = goal, met = d?.met == true,
                 streak = streakBefore(store, today) + if (d?.met == true) 1 else 0,
                 week = week,
             )
-        }
-
-        private fun colored(text: String, from: Int, to: Int, color: Int, bold: Boolean = false) = SpannableString(text).apply {
-            setSpan(ForegroundColorSpan(color), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (bold) setSpan(StyleSpan(android.graphics.Typeface.BOLD), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 }

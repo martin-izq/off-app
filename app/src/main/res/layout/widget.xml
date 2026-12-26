@@ -1,65 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A · Semana (2×2): hoy hacia la meta, la semana y la racha. Colores desde Widget.kt (claro u oscuro). -->
+<!-- Angosto: hoy hacia la meta y la semana. Todo por pesos; colores y qué se esconde, en Widget.kt. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
-
-    <TextView
-        android:id="@+id/brand"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/geist"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
-    <!-- Espaciador (RemoteViews no acepta View a secas): el contenido va abajo. -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:id="@+id/header"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:baselineAligned="true"
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/today"
-            android:layout_width="wrap_content"
+            android:id="@+id/brand"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:ellipsize="end"
             android:fontFamily="@font/geist"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.04"
-            android:textSize="44sp"
+            android:maxLines="1"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/goal"
-            android:layout_width="wrap_content"
+            android:id="@+id/streak"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_width="wrap_content"
+            android:ellipsize="end"
             android:fontFamily="@font/geist"
-            android:textSize="13sp" />
+            android:maxLines="1"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/week"
+    <TextView
+        android:id="@+id/today"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY" />
+        android:layout_height="0dp"
+        android:layout_weight="5"
+        android:autoSizeMaxTextSize="88sp"
+        android:autoSizeMinTextSize="14sp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="@font/geist"
+        android:gravity="start|center_vertical"
+        android:includeFontPadding="false"
+        android:letterSpacing="-0.04"
+        android:maxLines="1"
+        android:textStyle="bold" />
 
     <TextView
-        android:id="@+id/streak"
-        android:layout_width="wrap_content"
+        android:id="@+id/goal"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_width="wrap_content"
+        android:ellipsize="end"
         android:fontFamily="@font/geist"
+        android:maxLines="1"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/week"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="4"
+        android:divider="@drawable/widget_gap"
+        android:orientation="horizontal"
+        android:showDividers="middle" />
 </LinearLayout>

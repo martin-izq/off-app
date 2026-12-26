@@ -1,101 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- D · Completo (4×2): total y nivel a la izquierda; semana, racha y hoy a la derecha. -->
+<!-- Ancho: hoy a la izquierda, la semana a la derecha. Todo por pesos; colores y qué se esconde, en Widget.kt. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
+    android:baselineAligned="false"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
     <LinearLayout
-        android:layout_width="120dp"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
+        android:layout_weight="2"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/brand"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:ellipsize="end"
             android:fontFamily="@font/geist"
+            android:maxLines="1"
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <FrameLayout
+        <TextView
+            android:id="@+id/today"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/total"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="88sp"
+            android:autoSizeMinTextSize="14sp"
+            android:autoSizeTextType="uniform"
             android:fontFamily="@font/geist"
+            android:gravity="start|center_vertical"
             android:includeFontPadding="false"
-            android:letterSpacing="-0.05"
-            android:textSize="46sp"
+            android:letterSpacing="-0.04"
+            android:maxLines="1"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/level"
-            android:layout_width="wrap_content"
+            android:id="@+id/goal"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_width="wrap_content"
+            android:ellipsize="end"
             android:fontFamily="@font/geist"
+            android:maxLines="1"
             android:textSize="12sp" />
 
-        <ImageView
-            android:id="@+id/levelBar"
+        <FrameLayout
+            android:id="@+id/bar"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="6dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY" />
+            android:layout_height="6dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp">
+
+            <ImageView
+                android:id="@+id/barTrack"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_pill" />
+
+            <ImageView
+                android:id="@+id/barFill"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_fill_across" />
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="16dp"
-        android:layout_weight="1"
-                android:orientation="vertical">
+        android:layout_marginStart="20dp"
+        android:layout_weight="3"
+        android:orientation="vertical">
 
         <LinearLayout
+            android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/weekLabel"
-                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:layout_width="0dp"
+                android:ellipsize="end"
                 android:fontFamily="@font/geist"
+                android:maxLines="1"
                 android:text="@string/this_week"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/streak"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="@font/geist"
+                android:maxLines="1"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <ImageView
+        <LinearLayout
             android:id="@+id/week"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY" />
+            android:layout_height="0dp"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
+            android:divider="@drawable/widget_gap"
+            android:orientation="horizontal"
+            android:showDividers="middle" />
 
         <TextView
             android:id="@+id/todayLine"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_width="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
             android:fontFamily="@font/geist"
+            android:maxLines="2"
             android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>
