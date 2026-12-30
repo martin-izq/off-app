@@ -14,6 +14,22 @@ class ScoreTest {
         assertEquals(4, blockPoints(lockedIntervals(evs, 0, 1000 * min)))
     }
 
+    @Test fun lockedMinutesKeepShortStretches() {
+        val evs = listOf(lock(0), unlock(29), lock(30), unlock(75))
+        val locked = lockedIntervals(evs, 0, 1000 * min)
+        assertEquals(1, blockPoints(locked))
+        assertEquals(74, lockedMinutes(locked))
+    }
+
+    @Test fun goalIsLostIfSocialMediaDropsTheDay() {
+        // El 27 de diciembre: 10 bloques, después 3 h 40 de redes.
+        val noon = Day(java.time.LocalDate.of(2026, 12, 27), 10, 60, 0, 8, 0, 20, false).withGoal(0)
+        assertEquals(true, noon.met)
+        val night = noon.copy(socialPenalty = 21).withGoal(0)
+        assertEquals(false, night.met)
+        assertEquals(-11, night.total)
+    }
+
     @Test fun lockedIsClippedToWindow() {
         // Bloqueado de 06:00 a 09:10: solo cuenta desde las 08:00 → 70 min → 2 bloques.
         val evs = listOf(lock(360), unlock(550))

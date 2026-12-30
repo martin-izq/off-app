@@ -25,7 +25,7 @@ class Store(ctx: Context, file: String = "off") {
     // ---------- Copia de seguridad ----------
 
     /** Todo lo guardado menos lo que está pasando ahora en este celu. */
-    fun export(): Map<String, Any> = p.all.filterKeys { it !in setOf("session", "active", "restored") }.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
+    fun export(): Map<String, Any> = p.all.filterKeys { it !in setOf("session", "active", "restored", "restored_day") }.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
 
     /** Reemplaza todo por `data`. */
     fun replace(data: Map<String, Any>) = p.edit().clear().apply {
@@ -43,6 +43,11 @@ class Store(ctx: Context, file: String = "off") {
     var restoredOn: LocalDate?
         get() = p.getString("restored", null)?.let(LocalDate::parse)
         set(v) = p.edit().putString("restored", v?.toString()).apply()
+
+    /** El día de [restoredOn] como vino en la copia. Null si la copia no lo traía. */
+    var restoredDay: Day?
+        get() = restoredOn?.let { on -> p.getString("restored_day", null)?.let { parse(on, it) } }
+        set(v) = p.edit().putString("restored_day", v?.let(::encode)).apply()
 
     /** Lee todo una vez. Tira una excepción si algo no se entiende. */
     fun check() {
@@ -238,13 +243,13 @@ class Store(ctx: Context, file: String = "off") {
         // Minutos por tipo de ejercicio en su propia key: "tipo:min;tipo:min".
         "x:${d.date}", d.exerciseByType.entries.joinToString(";") { "${it.key}:${it.value}" },
     ).putString(
-        "d:${d.date}",
-        listOf(
-            d.blocks, d.socialMin, d.socialPenalty, d.goal, d.goalBonus, d.unlocks, if (d.closed) 1 else 0,
-            d.restBonus, d.unlockBonus, d.steps, d.exerciseMin, d.sessionBonus,
-        )
-            .joinToString(","),
+        "d:${d.date}", encode(d),
     ).apply()
+
+    private fun encode(d: Day) = listOf(
+        d.blocks, d.socialMin, d.socialPenalty, d.goal, d.goalBonus, d.unlocks, if (d.closed) 1 else 0,
+        d.restBonus, d.unlockBonus, d.steps, d.exerciseMin, d.sessionBonus, d.lockedMin,
+    ).joinToString(",")
 
     fun load(date: LocalDate): Day? = p.getString("d:$date", null)?.let { parse(date, it) }
 
@@ -263,7 +268,7 @@ class Store(ctx: Context, file: String = "off") {
         fun at(i: Int) = v.getOrElse(i) { 0 }
         val byType = p.getString("x:$date", "")!!.split(";").filter { it.isNotBlank() }
             .associate { val (t, m) = it.split(":"); t.toInt() to m.toInt() }
-        return Day(date, v[0], v[1], v[2], v[3], v[4], v[5], v[6] == 1, at(7), at(8), at(9), at(10), byType, at(11))
+        return Day(date, v[0], v[1], v[2], v[3], v[4], v[5], v[6] == 1, at(7), at(8), at(9), at(10), byType, at(11), v.getOrElse(12) { v[0] * 30 })
     }
 }
 

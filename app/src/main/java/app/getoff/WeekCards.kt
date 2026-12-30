@@ -42,7 +42,7 @@ fun weekStats(s: Snapshot, monday: LocalDate = weekOf(s.today.date)): WeekStats 
     val byDate = s.days.associateBy { it.date }
     val days = (0L..6L).map(monday::plusDays).map { d ->
         val day = byDate[d]
-        WeekDay(d, (day?.blocks ?: 0) * 30, day?.met == true, d == today, d.isAfter(today))
+        WeekDay(d, day?.lockedMin ?: 0, day?.met == true, d == today, d.isAfter(today))
     }
     val week = s.days.filter { it.date in monday..sunday }
     val irl = s.rondaLedger.filter { it.date in monday..sunday }.sumOf { it.amount }

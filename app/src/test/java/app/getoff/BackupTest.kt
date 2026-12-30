@@ -24,9 +24,11 @@ class BackupTest {
 
     @Test fun theDayOfTheMoveKeepsTheBetterPhone() {
         fun d(blocks: Int, closed: Boolean = false) = Day(day, blocks, 0, 0, 10, 0, 0, closed)
-        assertEquals(d(8, closed = true), keepRestored(d(8), d(3, closed = true), day))
-        assertEquals(d(9), keepRestored(d(8), d(9), day))
-        assertEquals("sin restaurar manda lo nuevo", d(3), keepRestored(d(8), d(3), null))
+        assertEquals(d(8, closed = true), keepRestored(d(8), d(3, closed = true)))
+        assertEquals(d(9), keepRestored(d(8), d(9)))
+        assertEquals("sin restaurar manda lo nuevo", d(3), keepRestored(null, d(3)))
+        assertEquals("otro día no cambia", d(3), keepRestored(d(8).copy(date = day.minusDays(1)), d(3)))
+        assertEquals("una sesión de después no se pierde", 12, keepRestored(d(8), d(3).copy(sessionBonus = 4)).total)
     }
 
     @Test fun cardsNeverLeaveMeOut() {

@@ -17,7 +17,7 @@ Off is not on Google Play. Download `off.apk` from the [latest release](https://
 - **Fewer unlocks** than your weekly average add points when the day closes.
 - **Sessions** of 30 min, 1 h or 2 h double their blocks if you never unlock.
 - **Social media** over your weekly average costs 1 point every 5 minutes.
-- **Goal and streak:** hitting the daily goal pays a bonus that the streak multiplies, with one free pass a week.
+- **Goal and streak:** hitting the daily goal, and still holding it at midnight, pays a bonus that the streak multiplies, with one free pass a week.
 - **IRL, switch offs:** meet up, put the phones down and score 1 point for every 10 minutes of your longest stretch without unlocking. Each group has its ranking, and there is a monthly one with everyone you have met. Nearby phones see each other over Bluetooth, without a connection or a server; the QR code is the fallback.
 - **Sharing:** your week, a ranking or a result in four designs, and a year in review in December.
 - **Backup:** a file with everything, to move to a new phone.

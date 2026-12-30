@@ -244,7 +244,7 @@ private fun LockedDetail(s: Snapshot, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val d = s.today
     Hairline()
-    RuleRow(t("Bloqueado", "Locked"), if (d.blocks > 0) duration(d.blocks * 30) else t("todavía nada", "nothing yet"), t("1 punto cada 30 min, de 8 a 24 h", "1 point every 30 min, 8 am to midnight"), d.blocks)
+    RuleRow(t("Bloqueado", "Locked"), if (d.lockedMin > 0) duration(d.lockedMin) else t("todavía nada", "nothing yet"), t("1 punto cada 30 min, de 8 a 24 h", "1 point every 30 min, 8 am to midnight"), d.blocks)
     RuleRow(t("Descanso largo", "Long rest"), if (d.restBonus > 0) t("2 h seguidas", "2 h straight") else t("ninguno hoy", "none today"), t("1 más cada 2 h sin desbloquear", "1 more every 2 h without unlocking"), d.restBonus)
     RuleRow(t("Sesiones", "Sessions"), if (d.sessionBonus > 0) t("bloques ×2", "blocks ×2") else t("ninguna hoy", "none today"), t("Los bloques de una sesión valen doble", "Blocks in a session count double"), d.sessionBonus)
     s.session?.let { (start, minutes) ->
@@ -460,7 +460,7 @@ private fun DaySheet(date: LocalDate, s: Snapshot) {
     if (d == null && ronda.isEmpty()) { Note(t("Sin datos de ese día.", "No data for that day."), top = 0); return }
     val rows = buildList<@Composable () -> Unit> {
         if (d != null) {
-            add { Source(Accent, t("Bloqueado", "Locked"), duration(d.blocks * 30), "+${d.blocks}") }
+            add { Source(Accent, t("Bloqueado", "Locked"), duration(d.lockedMin), "+${d.blocks}") }
             if (d.restBonus > 0) add { Source(Accent, t("Descanso largo", "Long rest"), t("2 h seguidas", "2 h straight"), "+${d.restBonus}") }
             if (d.sessionBonus > 0) add { Source(Accent, t("Sesiones", "Sessions"), t("bloques ×2", "blocks ×2"), "+${d.sessionBonus}") }
             if (d.stepBonus > 0) add { Source(Move, t("Pasos", "Steps"), thousands(d.steps), "+${d.stepBonus}") }
@@ -679,7 +679,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.HowItWorks() {
     Rule(Move, t("Pasos desenchufados", "Unplugged steps"), t("1 punto cada 1.000 pasos con el celu bloqueado. Pasados los 10.000, cada 2.000.", "1 point every 1,000 steps with your phone locked. Past 10,000, every 2,000."))
     Rule(Move, t("Ejercicio", "Exercise"), t("Bici, gimnasio, natación: 1 punto cada 10 min la primera hora, después cada 20.", "Cycling, gym, swimming: 1 point every 10 min for the first hour, then every 20."))
     Rule(Social, t("Redes de más restan", "Extra social media costs you"), t("Hasta tu promedio semanal no pasa nada. Después, 1 punto menos cada 5 min.", "Up to your weekly average nothing happens. After that, 1 point off every 5 min."))
-    Rule(Ember, t("Meta y racha", "Goal and streak"), t("Al cumplir tu meta sumás un bonus y un día de racha. La racha multiplica el bonus, hasta ×2. ", "Hit your goal for a bonus and a streak day. The streak multiplies the bonus, up to ×2. ") +
+    Rule(Ember, t("Meta y racha", "Goal and streak"), t("Al cumplir tu meta sumás un bonus y un día de racha, si la mantenés hasta la medianoche. La racha multiplica el bonus, hasta ×2. ", "Hit your goal for a bonus and a streak day, if you hold it until midnight. The streak multiplies the bonus, up to ×2. ") +
         t("Un comodín por semana salva el primer día sin meta.", "One free pass a week saves the first day you miss your goal."))
 }
 

@@ -55,6 +55,8 @@ data class Day(
     val exerciseMin: Int = 0, // ejercicio sin pasos (bici, gimnasio, natación…)
     val exerciseByType: Map<Int, Int> = emptyMap(), // minutos por tipo de Health Connect, solo para mostrar
     val sessionBonus: Int = 0, // bloques extra por sesiones cumplidas; queda firme al cumplirse
+    /** Tiempo real con el celu bloqueado de 8 a 24 h, solo para mostrar. Los días viejos no lo guardaban: queda lo que dan los bloques. */
+    val lockedMin: Int = blocks * 30,
 ) {
     val stepBonus get() = stepPoints(steps)
     val exerciseBonus get() = exercisePoints(exerciseMin)
@@ -96,6 +98,9 @@ fun lockedIntervals(evs: List<Ev>, from: Long, to: Long): List<LongRange> {
         if (e > s) s..e else null
     }
 }
+
+/** Minutos bloqueados de verdad, con los ratos que no llegan a un bloque. */
+fun lockedMinutes(locked: List<LongRange>): Int = (locked.sumOf { it.last - it.first } / 60_000).toInt()
 
 fun blockPoints(locked: List<LongRange>): Int = locked.sumOf { ((it.last - it.first) / BLOCK_MS).toInt() }
 
@@ -146,6 +151,9 @@ fun goalBonus(goal: Int, streak: Int = 0): Int {
     val base = max(1, (goal * 0.2).roundToInt())
     return (base * streakMultiplier(streak)).roundToInt()
 }
+
+/** El bonus vale mientras el día siga llegando a la meta: si las redes lo bajan antes de cerrar, se pierde. */
+fun Day.withGoal(streak: Int): Day = copy(goalBonus = if (toGoal >= goal) goalBonus(goal, streak) else 0)
 
 fun streakMultiplier(streak: Int): Double = min(STREAK_MAX_MULT, 1 + streak.toDouble() / STREAK_FULL)
 

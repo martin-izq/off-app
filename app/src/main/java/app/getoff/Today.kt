@@ -69,9 +69,9 @@ internal fun Today(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
         Week(s) { open(Sheet.Streak) }
         Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(Line))
         FamilyRow(Accent, t("Celu bloqueado", "Phone locked"), when {
-            d.blocks == 0 && d.sessionBonus == 0 -> t("Todavía nada hoy", "Nothing yet today")
-            d.restBonus > 0 -> t("${duration(d.blocks * 30)} · 2 h seguidas", "${duration(d.blocks * 30)} · 2 h straight")
-            else -> duration(d.blocks * 30)
+            d.lockedMin == 0 && d.sessionBonus == 0 -> t("Todavía nada hoy", "Nothing yet today")
+            d.restBonus > 0 -> t("${duration(d.lockedMin)} · 2 h seguidas", "${duration(d.lockedMin)} · 2 h straight")
+            else -> duration(d.lockedMin)
         }, d.lockedPoints) { open(Sheet.Family(Kind.LOCKED)) }
         val move = t("Movimiento", "Movement")
         when (s.health) {
@@ -154,7 +154,7 @@ private fun Hero(s: Snapshot, open: (Sheet) -> Unit, onChanged: () -> Unit) {
             when {
                 d.met -> {
                     withStyle(bold) { append(t("+${d.goalBonus} de bonus", "+${d.goalBonus} bonus")) }
-                    append(t(" y tu racha sube a ${days(s.streak)}. Lo que sumes ahora va de yapa.", " and your streak is now ${days(s.streak)}. Anything else today is extra."))
+                    append(t(" y tu racha sube a ${days(s.streak)} si la mantenés hasta la medianoche.", " and your streak goes up to ${days(s.streak)} if you hold it until midnight."))
                 }
                 sleeping -> append(t("De 0 a 8 h no suma: es para dormir.", "Midnight to 8 am doesn't count: that's for sleeping."))
                 firstDay && d.toGoal <= 0 -> append(t("Bloqueá el celu y mirá cómo suma.", "Lock your phone and watch it add up."))

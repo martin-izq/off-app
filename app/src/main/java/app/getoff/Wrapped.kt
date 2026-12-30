@@ -79,18 +79,19 @@ fun wrapped(days: List<Day>, frozen: Set<LocalDate>, irl: List<Entry>, meetings:
     val closed = ys.filter { it.closed }
     // El día de la semana: con dos semanas de datos como mínimo, y solo si se despega del promedio.
     val avg = closed.map { it.blocks }.average()
+    // Se elige por bloques, que existen desde siempre: el tiempo real solo está en los días nuevos y los haría ganar.
     val weekday = closed.takeIf { it.size >= 14 }?.groupBy { it.date.dayOfWeek }
         ?.mapValues { (_, d) -> d.map { it.blocks }.average() }?.maxByOrNull { it.value }
-        ?.takeIf { it.value > 0 && it.value >= avg * 1.2 }?.let { it.key to (it.value * 30).toInt() }
+        ?.takeIf { it.value > 0 && it.value >= avg * 1.2 }?.let { (day, _) -> day to closed.filter { it.date.dayOfWeek == day }.map { it.lockedMin }.average().toInt() }
     val mine = meetings.filter { it.to.date().year == year && it.players.any { m -> m.id == me } }
     val friend = mine.flatMap { f -> f.players.filter { it.id != me } }.groupBy { it.id }.maxByOrNull { it.value.size }
         ?.let { (_, seen) -> seen.last().name to seen.size }
     return Wrapped(
         year = year,
         since = ys.first().date,
-        lockedMin = ys.sumOf { it.blocks } * 30,
+        lockedMin = ys.sumOf { it.lockedMin },
         points = ys.sumOf { it.total } + irl.filter { it.date.year == year }.sumOf { it.amount },
-        bestDay = ys.maxByOrNull { it.blocks }?.takeIf { it.blocks > 0 },
+        bestDay = ys.maxByOrNull { it.lockedMin }?.takeIf { it.lockedMin > 0 },
         bestWeekday = weekday,
         bestStreak = bestStreak(ys.map { it.met || it.date in frozen }),
         goals = ys.count { it.met },
@@ -136,8 +137,8 @@ private fun slides(w: Wrapped): List<Slide> = buildList {
         (w.lockedMin / (24 * 60)).let { d -> if (d >= 1) t(if (d == 1) "Es un día entero." else "Son $d días enteros.", if (d == 1) "That's a whole day." else "That's $d whole days.")
             else t("Tiempo tuyo, no de la pantalla.", "Your time, not the screen's.") }))
     // Con un solo día, el mejor día es el total: no se repite.
-    w.bestDay?.takeIf { it.blocks * 30 < w.lockedMin }?.let { d ->
-        add(Slide(Dark, Paper, t("Tu mejor día", "Your best day"), hoursText(d.blocks * 30),
+    w.bestDay?.takeIf { it.lockedMin < w.lockedMin }?.let { d ->
+        add(Slide(Dark, Paper, t("Tu mejor día", "Your best day"), hoursText(d.lockedMin),
             t("El ${d.date.label("EEEE d 'de' MMMM").lowercase(loc)}.", "${d.date.label("EEEE, MMMM d")}.")))
     }
     w.bestWeekday?.let { (day, min) ->

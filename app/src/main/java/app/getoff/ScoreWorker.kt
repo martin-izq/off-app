@@ -31,7 +31,7 @@ class ScoreWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val today = sync(ctx)
         val store = Store(ctx)
         if (today.met && store.notifiedOn != today.date && !today.date.isBefore(store.installDate)) {
-            notify(ctx, 1, t("Meta cumplida: +${today.goalBonus} puntos", "Goal met: +${today.goalBonus} points"), t("Llegaste a ${today.goal}. Tiempo bien ganado.", "You reached ${today.goal}. Time well spent."))
+            notify(ctx, 1, t("Meta cumplida: +${today.goalBonus} puntos", "Goal met: +${today.goalBonus} points"), t("Llegaste a ${today.goal}. Mantenela hasta la medianoche.", "You reached ${today.goal}. Hold it until midnight."))
             store.notifiedOn = today.date
         }
         // Resumen semanal: uno solo, el domingo después de las 20 h. Si el worker no corrió (Doze), sale el lunes.

@@ -89,10 +89,9 @@ private suspend fun computeDay(ctx: Context, store: Store, date: LocalDate, now:
         exerciseMin = act?.let { exerciseMinutes(it.exercise.map { e -> e.second }, start, to) } ?: prev?.exerciseMin ?: 0,
         exerciseByType = act?.let { exerciseByType(it.exercise, start, to) } ?: prev?.exerciseByType.orEmpty(),
         sessionBonus = prev?.sessionBonus ?: 0,
+        lockedMin = lockedMinutes(locked),
     )
-    // El bonus de meta queda firme una vez ganado, aunque después baje el bonus de redes.
-    val met = day.toGoal >= goal || prev?.met == true
-    return day.copy(goalBonus = if (met) goalBonus(goal, streakBefore(store, date)) else 0)
+    return day.withGoal(streakBefore(store, date))
 }
 
 /** Racha que trae `date` de los días anteriores (sin contarlo). Antes de instalar no hay racha. */
@@ -102,9 +101,16 @@ fun streakBefore(store: Store, date: LocalDate): Int =
         .takeWhile { store.load(it)?.met == true || it in store.frozen }
         .count()
 
-/** El día en que se restaura una copia puede venir empezado de otro celu: vale el que más sumó. */
-internal fun keepRestored(old: Day?, new: Day, restored: LocalDate?) =
-    if (old != null && new.date == restored && old.total > new.total) old.copy(closed = new.closed) else new
+/**
+ * El día en que se restaura una copia puede venir empezado de otro celu: vale el que más sumó. `copy`: ese día tal
+ * como vino en la copia, no lo último guardado; si no, el día se quedaría con su mejor momento y no podría bajar.
+ */
+internal fun keepRestored(copy: Day?, new: Day): Day {
+    if (copy == null || copy.date != new.date) return new
+    // Las sesiones cumplidas después de restaurar valen en los dos.
+    val old = copy.copy(closed = new.closed, sessionBonus = new.sessionBonus)
+    return if (old.total > new.total) old else new
+}
 
 /**
  * Cierra los días pasados que falten (hasta 7 atrás, lo que Android suele guardar) y recalcula hoy.
@@ -118,13 +124,18 @@ suspend fun sync(ctx: Context, now: Long = System.currentTimeMillis()): Day = da
     for (i in HISTORY_DAYS downTo 1) {
         val d = today.minusDays(i.toLong())
         val old = store.load(d)
-        if (old?.closed != true || (i == 1 && store.restoredOn?.let(d::isBefore) != true)) computeDay(ctx, store, d, now)?.let { store.save(keepRestored(old, it, store.restoredOn)) }
+        if (old?.closed != true || (i == 1 && store.restoredOn?.let(d::isBefore) != true)) computeDay(ctx, store, d, now)?.let { store.save(keepRestored(store.restoredDay, it)) }
+        // Cerrado antes de que se guardara el tiempo real: se completa mientras Android tenga los eventos.
+        else if (old.lockedMin == old.blocks * 30 && store.restoredOn?.let(d::isBefore) != true) {
+            val min = lockedMinutes(lockedOn(ctx, d, now))
+            if (min > old.lockedMin) store.save(old.copy(lockedMin = min))
+        }
     }
     // Comodín semanal: antes de calcular hoy, que hereda la racha.
     store.frozen = autoFreeze(store.scoredDays(), store.frozen, today.minusDays(HISTORY_DAYS.toLong()))
     // Antes de calcular hoy, que se mide contra la meta nueva.
     if (store.autoGoal) firstWeekGoal(store.scoredDays())?.let { store.applyAutoGoal(it, today) }
-    val day = computeDay(ctx, store, today, now)?.let { keepRestored(store.load(today), it, store.restoredOn) }
+    val day = computeDay(ctx, store, today, now)?.let { keepRestored(store.restoredDay, it) }
         ?: Day(today, 0, 0, 0, store.goalFor(today), 0, 0, false)
     store.save(day)
     store.raiseLevel(level(store.totalPoints()))

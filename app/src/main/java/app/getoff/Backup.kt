@@ -79,6 +79,7 @@ private suspend fun restore(ctx: Context, data: Map<String, Any>) = dayLock.with
     val today = LocalDate.now()
     store.replace(data)
     store.restoredOn = today
+    store.restoredDay = store.load(today)
     // Lo que quedó abierto en el otro celu ya no se puede volver a leer.
     store.days().filter { !it.closed && it.date.isBefore(today) }.forEach { store.save(it.copy(closed = true)) }
 }
