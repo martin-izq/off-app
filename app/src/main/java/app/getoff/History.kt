@@ -38,11 +38,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import kotlin.math.abs
 
 // ---------- Historial ----------
 
-/** Alto de la barra más alta. */
+/** Alto de las barras, de la más alta a la línea de cero. */
 private const val BAR_DP = 134
+/** En una semana con días negativos, de la más alta a la más baja: los dos lados comparten la escala. */
+private const val BAR_BOTH_DP = 180
+/** Lugar para el número, arriba de la barra (o abajo, si es negativa). */
+private const val NUMBER_DP = 22
 
 /** Una semana por vez. El tiempo manda: las horas con el celu bloqueado, y abajo los puntos de cada día. */
 @Composable
@@ -107,23 +112,38 @@ internal fun History(s: Snapshot, show: (Sheet) -> Unit) = Column(
     // La raya de la meta: la del último día con datos de la semana.
     val goal = dates.mapNotNull { byDate[it]?.goal }.lastOrNull() ?: s.today.goal
     val top = maxOf(dates.maxOf(::total), goal)
+    val low = -minOf(dates.minOf(::total), 0) // cuánto baja el peor día; 0 si ninguno es negativo
+    val perPoint = (if (low > 0) BAR_BOTH_DP else BAR_DP).toFloat() / (top + low)
+    val up = perPoint * top
+    val below = if (low > 0) perPoint * low + NUMBER_DP else 0f
     val ink = Sand
+    val zero = Line
     Box(Modifier.padding(top = 24.dp)) {
-        // Alto fijo: número arriba (22), barra más alta y letra abajo (24). Así la raya cae a la altura de la meta.
-        Row(Modifier.fillMaxWidth().height((22 + BAR_DP + 24).dp).drawWithContent {
+        // Alto fijo: número, barras hacia arriba, barras hacia abajo con su número, y la letra (24). Así las rayas caen en su lugar.
+        Row(Modifier.fillMaxWidth().height((NUMBER_DP + up + below + 24).dp).drawWithContent {
+            val base = size.height - (24 + below).dp.toPx()
+            if (low > 0) drawLine(zero, Offset(0f, base), Offset(size.width, base), 1.dp.toPx())
             drawContent()
-            val y = size.height - (24 + BAR_DP * goal / top).dp.toPx() // 24: la letra del día
+            val y = base - (perPoint * goal).dp.toPx()
             drawLine(ink.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
-        }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dates.forEachIndexed { i, date ->
                 val n = total(date)
                 val day = byDate[date]
+                @Composable
+                fun Number() = Text(if (day == null) "" else "$n".replace('-', '−'), color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+                @Composable
+                fun Bar() = Box(Modifier.fillMaxWidth().height((perPoint * abs(n)).coerceAtLeast(4f).dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (day?.met == true) Accent else if (day == null) Line else Dim))
                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                     .then(if (day == null) Modifier else Modifier.clickable(onClickLabel = t("Ver día", "See day")) { show(Sheet.Day(date)) }),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Text(if (day == null) "" else "$n", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
-                    Box(Modifier.fillMaxWidth().height((BAR_DP * n.coerceAtLeast(0) / top).coerceAtLeast(4).dp).clip(RoundedCornerShape(8.dp))
-                        .background(if (day?.met == true) Accent else if (day == null) Line else Dim))
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().height((NUMBER_DP + up).dp), Arrangement.spacedBy(6.dp, Alignment.Bottom), Alignment.CenterHorizontally) {
+                        if (n >= 0) { Number(); Bar() }
+                    }
+                    if (low > 0) Column(Modifier.fillMaxWidth().height(below.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                        if (n < 0) { Bar(); Number() }
+                    }
                     Text("${t("LMMJVSD", "MTWTFSS")[i]}", color = if (date == today) Accent else Muted, fontSize = 12.sp, lineHeight = 16.sp,
                         fontWeight = if (date == today) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
                 }
